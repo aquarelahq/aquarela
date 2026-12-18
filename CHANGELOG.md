@@ -22,6 +22,8 @@ All notable changes to Aquarela are listed here. The format follows
 - Project and class endpoints. Deleting a class that labels use answers 409.
 - Image endpoints. Creating a project scans its folder for images, which can be
   listed by status with cursor pages, downloaded and moved between statuses.
+- Annotation endpoints. Shapes are saved and read back per image, and a save
+  with a stale version answers 409.
 
 ### Changed
 

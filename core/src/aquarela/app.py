@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.responses import PlainTextResponse
 from sqlalchemy import create_engine, event
 
-from aquarela import classes, errors, images, projects
+from aquarela import annotations, classes, errors, images, projects
 from aquarela.db import database_url, migrate
 
 
@@ -31,6 +31,7 @@ errors.install(app)
 app.include_router(projects.router)
 app.include_router(classes.router)
 app.include_router(images.router)
+app.include_router(annotations.router)
 
 
 @app.get("/api/health", response_class=PlainTextResponse)
