@@ -48,6 +48,8 @@ All notable changes to Aquarela are listed here. The format follows
 - Unit tests cover the services with in-memory fakes of the repositories.
 - Project and image routes only parse the request, call a service and shape
   the response.
+- Class and annotation routes go through the service layer too, and the old
+  `db/repositories` modules are gone.
 
 ## [0.0.2] - 2026-10-25
 
