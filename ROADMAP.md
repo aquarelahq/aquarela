@@ -11,7 +11,7 @@ links to its issue, and the issues of a version are grouped in a
 - [x] [API](docs/api.md) and [data model](docs/data-model.md)
 - [x] Server skeleton and CI ([#3](https://github.com/aquarelahq/aquarela/issues/3))
 - [x] SQLite schema ([#4](https://github.com/aquarelahq/aquarela/issues/4))
-- [ ] Projects and classes API ([#5](https://github.com/aquarelahq/aquarela/issues/5))
+- [x] Projects and classes API ([#5](https://github.com/aquarelahq/aquarela/issues/5))
 - [ ] Images API ([#6](https://github.com/aquarelahq/aquarela/issues/6))
 - [ ] Annotations API ([#7](https://github.com/aquarelahq/aquarela/issues/7))
 - [ ] Web app connected to the API ([#8](https://github.com/aquarelahq/aquarela/issues/8))
