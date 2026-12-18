@@ -1,98 +1,77 @@
-import re
-from typing import Annotated
-
 from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
-from aquarela.api.deps import Conn, Uow
-from aquarela.db.repositories.classes import ClassRepository
-from aquarela.errors import ApiError
-from aquarela.services import projects
+from aquarela.api.deps import Uow
+from aquarela.api.schemas import Color, Key, NonBlank
+from aquarela.domain.errors import InvalidInput
+from aquarela.domain.model import LabelClass
+from aquarela.services import classes, projects
 
 router = APIRouter(prefix="/api/projects/{pid}/classes")
 
-COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
-KEY = re.compile(r"^[1-9]$")
-
-
-def _check(pattern: re.Pattern, v: str | None, what: str) -> str | None:
-    if v is not None and not pattern.match(v):
-        raise ValueError(what)
-    return v
-
 
 class ClassIn(BaseModel):
-    name: str = Field(min_length=1)
-    color: str
-    key: str | None = None
-
-    @field_validator("name")
-    @classmethod
-    def _name(cls, v: str) -> str:
-        v = v.strip()
-        if not v:
-            raise ValueError("must not be blank")
-        return v
-
-    @field_validator("color")
-    @classmethod
-    def _color(cls, v: str) -> str:
-        return _check(COLOR, v, "must look like #e86a92")
-
-    @field_validator("key")
-    @classmethod
-    def _key(cls, v: str | None) -> str | None:
-        return _check(KEY, v, "must be a digit from 1 to 9")
+    name: NonBlank
+    color: Color
+    key: Key | None = None
 
 
 class ClassPatch(BaseModel):
     name: str | None = Field(default=None, min_length=1)
-    color: str | None = None
-    key: str | None = None
+    color: Color | None = None
+    key: Key | None = None
     position: int | None = Field(default=None, ge=0)
 
-    _color = field_validator("color")(
-        lambda cls, v: _check(COLOR, v, "must look like #e86a92")
-    )
-    _key = field_validator("key")(
-        lambda cls, v: _check(KEY, v, "must be a digit from 1 to 9")
-    )
+    def changes(self) -> dict[str, str | None]:
+        """The fields sent, with null and blank values rejected where not allowed."""
+        sent = self.model_fields_set
+        if ("name" in sent and self.name is None) or (
+            "color" in sent and self.color is None
+        ):
+            raise InvalidInput("name and color cannot be null.")
+        changes = {f: getattr(self, f) for f in ("name", "color", "key") if f in sent}
+        if "name" in changes:
+            changes["name"] = changes["name"].strip()
+            if not changes["name"]:
+                raise InvalidInput("name: must not be blank")
+        return changes
 
 
-def repo(pid: str, conn: Conn, uow: Uow) -> ClassRepository:
+def existing_project(pid: str, uow: Uow) -> None:
+    """Answer 404 for a missing project before the body is checked."""
     projects.get_project(uow, pid)
-    return ClassRepository(conn, pid)
 
 
-Classes = Annotated[ClassRepository, Depends(repo)]
+def class_out(c: LabelClass) -> dict:
+    return {
+        "id": c.id,
+        "name": c.name,
+        "color": c.color,
+        "key": c.key,
+        "position": c.position,
+    }
 
 
-@router.get("")
-def list_classes(classes: Classes) -> list[dict]:
-    return classes.list()
+ProjectChecked = [Depends(existing_project)]
 
 
-@router.post("", status_code=201)
-def create_class(data: ClassIn, classes: Classes) -> dict:
-    return classes.create(data.name, data.color, data.key)
+@router.get("", dependencies=ProjectChecked)
+def list_classes(pid: str, uow: Uow) -> list[dict]:
+    return [class_out(c) for c in classes.list_classes(uow, pid)]
 
 
-@router.patch("/{cid}")
-def update_class(cid: str, data: ClassPatch, classes: Classes) -> dict:
-    sent = data.model_fields_set
-    if ("name" in sent and data.name is None) or (
-        "color" in sent and data.color is None
-    ):
-        raise ApiError(422, "invalid_request", "name and color cannot be null.")
-    changes = {f: getattr(data, f) for f in ("name", "color", "key") if f in sent}
-    if "name" in changes:
-        changes["name"] = changes["name"].strip()
-        if not changes["name"]:
-            raise ApiError(422, "invalid_request", "name: must not be blank")
-    return classes.update(cid, changes, data.position)
+@router.post("", status_code=201, dependencies=ProjectChecked)
+def create_class(pid: str, data: ClassIn, uow: Uow) -> dict:
+    return class_out(classes.create_class(uow, pid, data.name, data.color, data.key))
 
 
-@router.delete("/{cid}", status_code=204)
-def delete_class(cid: str, classes: Classes) -> Response:
-    classes.delete(cid)
+@router.patch("/{cid}", dependencies=ProjectChecked)
+def update_class(pid: str, cid: str, data: ClassPatch, uow: Uow) -> dict:
+    changed = classes.update_class(uow, pid, cid, data.changes(), data.position)
+    return class_out(changed)
+
+
+@router.delete("/{cid}", status_code=204, dependencies=ProjectChecked)
+def delete_class(pid: str, cid: str, uow: Uow) -> Response:
+    classes.delete_class(uow, pid, cid)
     return Response(status_code=204)

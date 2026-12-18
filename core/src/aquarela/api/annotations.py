@@ -3,11 +3,9 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Body
 from pydantic import BaseModel, ConfigDict, Field, Strict, TypeAdapter, ValidationError
 
-from aquarela.api.deps import Conn, Uow
-from aquarela.db.repositories.annotations import AnnotationRepository
-from aquarela.db.repositories.classes import ClassRepository
-from aquarela.errors import ApiError
-from aquarela.services import images
+from aquarela.api.deps import Uow
+from aquarela.domain.errors import InvalidInput
+from aquarela.services import annotations, images
 
 router = APIRouter(prefix="/api/images/{iid}/annotations")
 
@@ -44,49 +42,24 @@ class AnnotationsIn(BaseModel):
     shapes: list[Annotated[Box | Polygon | Point, Field(discriminator="type")]]
 
 
-def _invalid(message: str) -> ApiError:
-    return ApiError(422, "invalid_request", message)
-
-
 def _parse(data: Any) -> AnnotationsIn:
     try:
         return TypeAdapter(AnnotationsIn).validate_python(data)
     except ValidationError as exc:
         first = exc.errors()[0]
         where = ".".join(str(p) for p in first["loc"])
-        raise _invalid(f"{where}: {first['msg']}".strip(": ")) from exc
-
-
-def _corners(s: Box | Polygon | Point) -> list[tuple[float, float]]:
-    if isinstance(s, Box):
-        return [(s.x, s.y), (s.x + s.w, s.y + s.h)]
-    if isinstance(s, Polygon):
-        return s.points
-    return [(s.x, s.y)]
+        raise InvalidInput(f"{where}: {first['msg']}".strip(": ")) from exc
 
 
 @router.get("")
-def get_annotations(iid: str, conn: Conn, uow: Uow) -> dict:
-    images.get_image(uow, iid)
-    return AnnotationRepository(conn).get(iid)
+def get_annotations(iid: str, uow: Uow) -> dict:
+    saved = annotations.get_annotations(uow, iid)
+    return {"version": saved.version, "shapes": saved.shapes}
 
 
 @router.put("")
-def put_annotations(
-    iid: str, conn: Conn, uow: Uow, data: Annotated[Any, Body()] = None
-) -> dict:
-    image = images.get_image(uow, iid)
+def put_annotations(iid: str, uow: Uow, data: Annotated[Any, Body()] = None) -> dict:
+    images.get_image(uow, iid)
     body = _parse(data)
-    classes = {c["id"] for c in ClassRepository(conn, image.project_id).list()}
-    ids = [s.id for s in body.shapes]
-    if len(set(ids)) != len(ids):
-        raise _invalid("shapes: ids must be unique")
-    for s in body.shapes:
-        if s.class_id not in classes:
-            raise _invalid(f"shapes: unknown class_id {s.class_id}")
-        if any(
-            not (0 <= x <= image.width and 0 <= y <= image.height)
-            for x, y in _corners(s)
-        ):
-            raise _invalid(f"shapes: shape {s.id} is outside the image")
-    return AnnotationRepository(conn).save(iid, body.version, data["shapes"])
+    saved = annotations.save_annotations(uow, iid, body.version, data["shapes"])
+    return {"version": saved.version}
