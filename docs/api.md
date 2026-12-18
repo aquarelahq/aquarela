@@ -112,11 +112,20 @@ A shape is a box, a polygon or a point, with `class_id` set to a class ID:
 A `PUT` is rejected with `422 invalid_request`, and nothing is saved, when any
 shape breaks these rules:
 
-- `id` is unique among the image's shapes. The client creates it.
+- `id` is a non-empty string, unique among the image's shapes. The client
+  creates it.
 - `class_id` is a class of the image's project.
-- Every coordinate is a number inside the image, from 0 to its width or
-  height.
+- Every coordinate is a number from 0 to the image's width or height,
+  both included. A box must fit whole, so `x + w` and `y + h` stay inside too.
 - A box has `w` and `h` greater than 0. A polygon has at least 3 points.
+- A shape has only the fields of its type. Unknown fields are rejected.
+
+The body itself must have an integer `version` and a `shapes` list, or the
+server answers `422 invalid_request`. Checks run in this order: `404
+not_found` if the image does not exist, then `422 invalid_request` for the
+body and its shapes, then `409 version_conflict` if `version` is not the
+current one, whether lower or higher. `GET` returns the shapes in the order
+they were saved.
 
 In v0.2 live collaboration adds a WebSocket at `/api/images/{iid}/sync` that
 carries Yjs updates. The rest of the API stays the same.

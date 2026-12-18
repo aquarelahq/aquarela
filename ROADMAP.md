@@ -13,7 +13,7 @@ links to its issue, and the issues of a version are grouped in a
 - [x] SQLite schema ([#4](https://github.com/aquarelahq/aquarela/issues/4))
 - [x] Projects and classes API ([#5](https://github.com/aquarelahq/aquarela/issues/5))
 - [x] Images API ([#6](https://github.com/aquarelahq/aquarela/issues/6))
-- [ ] Annotations API ([#7](https://github.com/aquarelahq/aquarela/issues/7))
+- [x] Annotations API ([#7](https://github.com/aquarelahq/aquarela/issues/7))
 - [ ] Web app connected to the API ([#8](https://github.com/aquarelahq/aquarela/issues/8))
 - [ ] Web app served from the binary ([#9](https://github.com/aquarelahq/aquarela/issues/9))
 - [ ] Polygons and points
