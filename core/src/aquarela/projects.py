@@ -6,7 +6,9 @@ from pydantic import BaseModel, Field, field_validator
 
 from aquarela.deps import Conn
 from aquarela.errors import ApiError
+from aquarela.repositories.images import ImageRepository
 from aquarela.repositories.projects import ProjectRepository
+from aquarela.utils import scan
 
 router = APIRouter(prefix="/api/projects")
 
@@ -40,11 +42,14 @@ def list_projects(projects: Projects) -> list[dict]:
 
 
 @router.post("", status_code=201)
-def create_project(data: ProjectIn, projects: Projects) -> dict:
+def create_project(data: ProjectIn, projects: Projects, conn: Conn) -> dict:
     root = Path(data.path).expanduser()
     if not root.is_dir():
         raise ApiError(422, "invalid_path", "The path is not a folder.")
-    return projects.create(data.name, str(root.resolve()))
+    root = root.resolve()
+    project = projects.create(data.name, str(root))
+    ImageRepository(conn).add_many(project["id"], scan(root))
+    return project
 
 
 @router.get("/{pid}")
