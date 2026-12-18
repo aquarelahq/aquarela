@@ -45,6 +45,7 @@ All notable changes to Aquarela are listed here. The format follows
   with portable SQL and return domain objects.
 - A service layer in `services` holds the business rules of projects,
   classes, images and annotations and works through the unit of work.
+- Unit tests cover the services with in-memory fakes of the repositories.
 
 ## [0.0.2] - 2026-10-25
 

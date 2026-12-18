@@ -55,3 +55,15 @@ def test_annotations_compare_and_set(uow):
         assert uow.annotations.get("i1").shapes == shapes
         assert uow.annotations.uses_class("c9")
         assert not uow.annotations.uses_class("c1")
+
+
+def test_images_page_and_counts(uow):
+    with uow:
+        for i in range(3):
+            uow.images.add(Image(f"i{i}", "p1", f"{i}.png", 1, 1, "todo", 0, 0))
+        page = uow.images.page("p1", None, None, 2)
+        assert [i.id for i in page.items] == ["i0", "i1"] and page.next == "i1"
+        image = uow.images.get("i2")
+        image.status = "done"
+        uow.images.update(image)
+        assert uow.images.count_by_status("p1")["done"] == 1
