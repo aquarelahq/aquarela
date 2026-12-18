@@ -21,7 +21,7 @@ jobs:
           EXCEPTION: ${{ contains(github.event.pull_request.labels.*.name, 'size/exception') }}
         run: |
           lines=$(gh api "repos/$REPO/pulls/$PR/files" --paginate \
-            --jq '.[] | select(.filename | test("(package-lock\\.json|Cargo\\.lock|uv\\.lock|\\.snap)$|(^|/)(dist|generated)/") | not) | .additions + .deletions' \
+            --jq '.[] | select(.filename | test("(package-lock\\.json|pnpm-lock\\.yaml|Cargo\\.lock|uv\\.lock|\\.snap)$|(^|/)(dist|generated)/") | not) | .additions + .deletions' \
             | awk '{s += $1} END {print s + 0}')
           echo "Changed lines (without lockfiles and generated files) $lines"
           if [ "$lines" -gt 400 ] && [ "$EXCEPTION" != "true" ]; then

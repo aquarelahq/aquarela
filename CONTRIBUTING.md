@@ -123,9 +123,9 @@ and [AI coding assistants](https://docs.kernel.org/process/coding-assistants.htm
 
 ```bash
 cd web
-npm install
-npm run dev      # http://localhost:5173
-npm run build    # type check and production build, the same check CI runs
+pnpm install
+pnpm dev       # http://localhost:5173
+pnpm build     # type check and production build, the same check CI runs
 ```
 
 ### Core (Python)
