@@ -43,6 +43,8 @@ All notable changes to Aquarela are listed here. The format follows
   and errors. The API maps those errors to HTTP codes in one place.
 - SQL repositories and a unit of work in `db/sql` implement those contracts
   with portable SQL and return domain objects.
+- A service layer in `services` holds the business rules of projects,
+  classes, images and annotations and works through the unit of work.
 
 ## [0.0.2] - 2026-10-25
 
