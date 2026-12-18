@@ -58,6 +58,8 @@ header {
   color: var(--muted); cursor: pointer; display: grid; place-items: center; position: relative;
 }
 .tool:hover { color: var(--text); background: #1f1f22; }
+.tool[aria-disabled="true"] { opacity: 0.35; cursor: not-allowed; }
+.tool[aria-disabled="true"]:hover { color: var(--muted, inherit); background: transparent; }
 .tool.on { color: var(--text); background: #232327; border-color: var(--line); }
 .tool svg { width: 18px; height: 18px; }
 .tool kbd { position: absolute; right: 2px; bottom: 1px; font: 9px "JetBrains Mono", monospace; color: var(--faint); }
@@ -100,6 +102,7 @@ h3 {
 .row .n { margin-left: auto; color: var(--faint); font: 11px "JetBrains Mono", monospace; }
 .row kbd { color: var(--faint); font: 11px "JetBrains Mono", monospace; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
 .empty { color: var(--faint); padding: 4px 6px; }
+.empty.error { color: #f0707a; }
 .review { display: flex; gap: 8px; }
 .review .btn { flex: 1; }
 .field select { background: #232327; color: var(--text); border: 1px solid #333; border-radius: 6px; padding: 2px 6px; font: inherit; }
