@@ -39,6 +39,8 @@ All notable changes to Aquarela are listed here. The format follows
 - The repository moved to github.com/pqbas/aquarela.
 - The Python core is split into `api` (routes) and `db` (engine, migrations,
   repositories) packages, with the command in `cli.py`.
+- The Python core has a `domain` package with entities, repository contracts
+  and errors. The API maps those errors to HTTP codes in one place.
 
 ## [0.0.2] - 2026-10-25
 
