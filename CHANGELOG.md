@@ -18,6 +18,8 @@ All notable changes to Aquarela are listed here. The format follows
 - Policy on AI tools and a 400 line limit for pull requests, checked in CI.
 - Server skeleton in Python (FastAPI) with a health endpoint, checked in CI.
   It is the `aquarela` package on PyPI.
+- `aquarela <folder>` command that opens a project for the folder and serves
+  the web app, with `--port` and `--no-browser`.
 - SQLite schema as Alembic migrations that run when the server starts.
 - Project and class endpoints. Deleting a class that labels use answers 409.
 - Image endpoints. Creating a project scans its folder for images, which can be

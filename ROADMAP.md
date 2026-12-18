@@ -15,7 +15,7 @@ links to its issue, and the issues of a version are grouped in a
 - [x] Images API ([#6](https://github.com/aquarelahq/aquarela/issues/6))
 - [x] Annotations API ([#7](https://github.com/aquarelahq/aquarela/issues/7))
 - [x] Web app connected to the API ([#8](https://github.com/aquarelahq/aquarela/issues/8))
-- [ ] Web app served from the binary ([#9](https://github.com/aquarelahq/aquarela/issues/9))
+- [x] Web app served from the binary ([#9](https://github.com/aquarelahq/aquarela/issues/9))
 - [ ] Polygons and points
 - [ ] Export to YOLO and COCO
 - [ ] Docker image and `uvx aquarela`

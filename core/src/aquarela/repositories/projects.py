@@ -34,6 +34,13 @@ class ProjectRepository:
             raise ApiError(404, "not_found", "Project not found.")
         return _view(row)
 
+    def find_by_path(self, root_path: str) -> dict | None:
+        row = self.conn.execute(
+            text("SELECT * FROM projects WHERE root_path = :path ORDER BY id LIMIT 1"),
+            {"path": root_path},
+        ).first()
+        return None if row is None else _view(row)
+
     def create(self, name: str, root_path: str) -> dict:
         pid = new_id()
         now = now_ms()

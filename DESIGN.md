@@ -139,7 +139,7 @@ With Docker:
 docker run -p 8080:8080 -v ~/aquarela-data:/data ghcr.io/aquarelahq/aquarela
 ```
 
-Without Docker, run `uvx aquarela`.
+Without Docker, run `uvx aquarela <folder>`.
 
 Larger teams use the Docker Compose file in `deploy/`, which adds Postgres and
 an optional S3 bucket.

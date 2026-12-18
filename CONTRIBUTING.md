@@ -132,7 +132,7 @@ pnpm build     # type check and production build, the same check CI runs
 
 ```bash
 cd core
-uv run aquarela  # http://127.0.0.1:8080/api/health
+uv run aquarela  # http://127.0.0.1:8080, after pnpm build in web/
 uv run pytest
 ```
 
