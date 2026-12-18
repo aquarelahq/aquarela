@@ -66,6 +66,9 @@ class ImageRepository(Protocol):
     def count_by_status(self, project_id: str) -> dict[str, int]:
         """How many images of the project have each status."""
 
+    def count_by_status_per_project(self) -> dict[str, dict[str, int]]:
+        """`count_by_status` of every project that has images, by project id."""
+
 
 class AnnotationRepository(Protocol):
     def get(self, image_id: str) -> Annotations:

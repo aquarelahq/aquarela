@@ -4,7 +4,8 @@ def test_crear_y_listar(client, tmp_path):
     assert r.status_code == 201
     created = r.json()
     assert created["name"] == "Cats" and len(created["id"]) == 26
-    assert client.get("/api/projects").json() == [created]
+    counts = {"todo": 0, "in_progress": 0, "in_review": 0, "done": 0}
+    assert client.get("/api/projects").json() == [{**created, "image_counts": counts}]
 
 
 def test_crear_valida_carpeta_y_nombre(client, tmp_path):

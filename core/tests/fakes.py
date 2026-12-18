@@ -98,6 +98,10 @@ class FakeImages(FakeRepository):
                 counts[image.status] += 1
         return counts
 
+    def count_by_status_per_project(self):
+        ids = {i.project_id for i in self.items.values()}
+        return {pid: self.count_by_status(pid) for pid in ids}
+
 
 class FakeAnnotations:
     def __init__(self) -> None:

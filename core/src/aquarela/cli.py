@@ -11,12 +11,14 @@ from aquarela.db.sql.uow import SqlUnitOfWork
 from aquarela.services import projects
 
 
-def open_folder(folder: Path) -> None:
+def open_folder(folder: Path) -> str:
     url = database_url()
     migrate(url)
     engine = make_engine(url)
-    projects.open_folder(SqlUnitOfWork(engine), folder.resolve())
-    engine.dispose()
+    try:
+        return projects.open_folder(SqlUnitOfWork(engine), folder.resolve()).id
+    finally:
+        engine.dispose()
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -27,11 +29,11 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--port", type=int, default=8080, help="default 8080")
     parser.add_argument("--no-browser", action="store_true", help="do not open it")
     args = parser.parse_args(argv)
+    url = f"http://127.0.0.1:{args.port}"
     if args.folder is not None:
         if not args.folder.is_dir():
             parser.error(f"{args.folder} is not a folder")
-        open_folder(args.folder)
+        url += f"/projects/{open_folder(args.folder)}"
     if not args.no_browser:
-        url = f"http://127.0.0.1:{args.port}"
         threading.Timer(1.0, webbrowser.open, [url]).start()
     uvicorn.run(app, host="127.0.0.1", port=args.port)

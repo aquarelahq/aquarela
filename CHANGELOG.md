@@ -28,6 +28,8 @@ All notable changes to Aquarela are listed here. The format follows
   with a stale version answers 409.
 - The web app loads the project, images and labels from the API, saves labels
   after every change and changes the image status from the side panel.
+- `GET /api/projects` returns the image counts of every project, and
+  `aquarela <folder>` opens that folder's project in the browser.
 
 ### Changed
 
