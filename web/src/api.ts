@@ -2,7 +2,9 @@ import type { Box, LabelClass } from "./canvas/types";
 
 export type Status = "todo" | "in_progress" | "in_review" | "done";
 export type ImageInfo = { id: string; name: string; width: number; height: number; status: Status };
-export type Project = { id: string; name: string };
+export type ImageCounts = Record<Status, number>;
+export type Project = { id: string; name: string; path: string };
+export type ProjectSummary = Project & { image_counts: ImageCounts };
 
 type BoxShape = { id: string; class_id: string; type: "box"; x: number; y: number; w: number; h: number };
 export type OtherShape = { id: string; class_id: string; type: "polygon" | "point" };
@@ -29,9 +31,16 @@ const send = (method: string, body: unknown): RequestInit => ({ method, body: JS
 
 export const fileUrl = (imageId: string) => `/api/images/${imageId}/file`;
 
-export async function loadProject() {
-  const [project] = await request<Project[]>("/projects");
-  if (!project) return null;
+export const listProjects = () => request<ProjectSummary[]>("/projects");
+
+export async function loadProject(projectId: string) {
+  let project: Project;
+  try {
+    project = await request<Project>(`/projects/${projectId}`);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
   const classes = await request<ApiClass[]>(`/projects/${project.id}/classes`);
   const images: ImageInfo[] = [];
   let cursor = "";

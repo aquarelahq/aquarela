@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas } from "./canvas/Canvas";
 import type { Box, LabelClass, Tool } from "./canvas/types";
+import { Link } from "./route";
 import { ApiError, fileUrl, loadBoxes, loadProject, saveBoxes, setStatus, type ImageInfo, type OtherShape, type Project, type Status } from "./api";
 
 const STATUS: Record<Status, string> = {
@@ -20,11 +21,12 @@ function useImage(src: string) {
   return img;
 }
 
-export function App() {
+export function ProjectView({ projectId }: { projectId: string }) {
   const [project, setProject] = useState<Project | null>(null);
   const [classes, setClasses] = useState<LabelClass[]>([]);
   const [items, setItems] = useState<ImageInfo[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [missing, setMissing] = useState(false);
   const [boxes, setLocalBoxes] = useState<Box[]>([]);
   const [index, setIndex] = useState(0);
   const [tool, setTool] = useState<Tool>("box");
@@ -40,8 +42,9 @@ export function App() {
   const image = useImage(item ? fileUrl(item.id) : "");
 
   useEffect(() => {
-    loadProject().then((data) => {
-      if (data) {
+    loadProject(projectId).then((data) => {
+      if (!data) setMissing(true);
+      else {
         setProject(data.project);
         setClasses(data.classes);
         setItems(data.images);
@@ -49,7 +52,7 @@ export function App() {
       }
       setLoaded(true);
     });
-  }, []);
+  }, [projectId]);
 
   const applyServer = async (id: string) => {
     const server = await loadBoxes(id);
@@ -114,7 +117,17 @@ export function App() {
 
   const counts = useMemo(() => Object.fromEntries(classes.map((c) => [c.id, boxes.filter((b) => b.cls === c.id).length])), [classes, boxes]);
 
-  if (!item) return <div className="app"><p className="empty">{loaded ? "No images. Create a project from a folder." : "Loading..."}</p></div>;
+  if (missing) return <div className="app"><div className="notice"><h2>Project not found</h2><Link to="/">Back to projects</Link></div></div>;
+  if (!item) {
+    return (
+      <div className="app">
+        <div className="notice">
+          <Link to="/">Projects</Link>
+          <p className="empty">{loaded ? "No images in this project." : "Loading..."}</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="app">
@@ -159,6 +172,10 @@ export function App() {
       </main>
 
       <aside>
+        <section>
+          <Link to="/" className="back">Projects</Link>
+          <div className="field"><span>Project</span><b>{project?.name}</b></div>
+        </section>
         <section>
           <h3>Image</h3>
           <div className="field"><span>Name</span><b>{item.name}</b></div>
