@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type AnchorHTMLAttributes, type MouseEvent } from "react";
 
 const notifyRoute = () => {
   window.dispatchEvent(new PopStateEvent("popstate"));
@@ -14,12 +14,15 @@ export function useRoute() {
   return path;
 }
 
-export function Link({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
+type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & { to: string };
+
+export function Link({ to, onClick: userClick, children, ...rest }: LinkProps) {
   const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    userClick?.(e);
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     history.pushState(null, "", to);
     notifyRoute();
   };
-  return <a href={to} className={className} onClick={onClick}>{children}</a>;
+  return <a {...rest} href={to} onClick={onClick}>{children}</a>;
 }
