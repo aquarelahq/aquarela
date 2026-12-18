@@ -36,6 +36,7 @@ All notable changes to Aquarela are listed here. The format follows
 - Release workflow actions updated to versions that run on Node.js 24.
 - The API doc now defines status codes, response bodies, validation rules,
   annotation versions and the list of error codes.
+- The repository moved to github.com/pqbas/aquarela.
 
 ## [0.0.2] - 2026-10-25
 
@@ -50,5 +51,5 @@ All notable changes to Aquarela are listed here. The format follows
 
 - Placeholder packages that reserve the name on PyPI, npm and crates.io.
 
-[Unreleased]: https://github.com/aquarelahq/aquarela/compare/v0.0.2...HEAD
-[0.0.2]: https://github.com/aquarelahq/aquarela/releases/tag/v0.0.2
+[Unreleased]: https://github.com/pqbas/aquarela/compare/v0.0.2...HEAD
+[0.0.2]: https://github.com/pqbas/aquarela/releases/tag/v0.0.2

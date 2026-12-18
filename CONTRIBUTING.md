@@ -11,7 +11,7 @@ yet**. You are welcome to:
 - Propose an idea or a feature.
 - Ask a question.
 
-Open an [issue](https://github.com/aquarelahq/aquarela/issues) for any of
+Open an [issue](https://github.com/pqbas/aquarela/issues) for any of
 these. The maintainer reviews every proposal and decides whether it fits the
 [roadmap](ROADMAP.md). Pull requests are only merged after the maintainer
 approves them, and pull requests without an approved issue may be closed.
