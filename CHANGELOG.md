@@ -37,6 +37,8 @@ All notable changes to Aquarela are listed here. The format follows
 - The API doc now defines status codes, response bodies, validation rules,
   annotation versions and the list of error codes.
 - The repository moved to github.com/pqbas/aquarela.
+- The Python core is split into `api` (routes) and `db` (engine, migrations,
+  repositories) packages, with the command in `cli.py`.
 
 ## [0.0.2] - 2026-10-25
 

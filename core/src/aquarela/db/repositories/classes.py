@@ -4,7 +4,7 @@ from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 
 from aquarela.errors import ApiError
-from aquarela.utils import new_id
+from aquarela.ids import new_id
 
 # API field -> column of the `classes` table.
 COLUMNS = {"name": "name", "color": "color", "key": "hotkey"}

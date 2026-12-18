@@ -5,10 +5,10 @@ from fastapi import APIRouter, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-from aquarela.deps import Conn
+from aquarela.api.deps import Conn
+from aquarela.db.repositories.images import ImageRepository
+from aquarela.db.repositories.projects import ProjectRepository
 from aquarela.errors import ApiError
-from aquarela.repositories.images import ImageRepository
-from aquarela.repositories.projects import ProjectRepository
 
 router = APIRouter(prefix="/api")
 

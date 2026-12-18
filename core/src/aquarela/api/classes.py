@@ -4,10 +4,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field, field_validator
 
-from aquarela.deps import Conn
+from aquarela.api.deps import Conn
+from aquarela.db.repositories.classes import ClassRepository
+from aquarela.db.repositories.projects import ProjectRepository
 from aquarela.errors import ApiError
-from aquarela.repositories.classes import ClassRepository
-from aquarela.repositories.projects import ProjectRepository
 
 router = APIRouter(prefix="/api/projects/{pid}/classes")
 
