@@ -20,6 +20,8 @@ All notable changes to Aquarela are listed here. The format follows
   It is the `aquarela` package on PyPI.
 - SQLite schema as Alembic migrations that run when the server starts.
 - Project and class endpoints. Deleting a class that labels use answers 409.
+- Image endpoints. Creating a project scans its folder for images, which can be
+  listed by status with cursor pages, downloaded and moved between statuses.
 
 ### Changed
 
