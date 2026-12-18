@@ -4,10 +4,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field, field_validator
 
-from aquarela.api.deps import Conn
+from aquarela.api.deps import Conn, Uow
 from aquarela.db.repositories.classes import ClassRepository
-from aquarela.db.repositories.projects import ProjectRepository
 from aquarela.errors import ApiError
+from aquarela.services import projects
 
 router = APIRouter(prefix="/api/projects/{pid}/classes")
 
@@ -59,8 +59,8 @@ class ClassPatch(BaseModel):
     )
 
 
-def repo(pid: str, conn: Conn) -> ClassRepository:
-    ProjectRepository(conn).get(pid)  # 404 when the project does not exist
+def repo(pid: str, conn: Conn, uow: Uow) -> ClassRepository:
+    projects.get_project(uow, pid)
     return ClassRepository(conn, pid)
 
 
