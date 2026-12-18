@@ -1,7 +1,7 @@
 from sqlalchemy import Connection, text
 
 from aquarela.domain.errors import Conflict, NotFound
-from aquarela.domain.model import STATUSES, Image, ImagePage
+from aquarela.domain.model import UNLABELED, Image, ImagePage, ImageStats
 
 
 def _to_entity(row) -> Image:
@@ -72,27 +72,40 @@ class SqlImageRepository:
         return ImagePage(items=items, next=items[-1].id if more else None)
 
     def count_by_status(self, project_id: str) -> dict[str, int]:
-        counts = dict.fromkeys(STATUSES, 0)
-        rows = self._conn.execute(
-            text(
-                "SELECT status, COUNT(*) AS n FROM images "
-                "WHERE project_id = :p GROUP BY status"
-            ),
-            {"p": project_id},
-        )
-        for row in rows:
-            counts[row.status] = row.n
-        return counts
+        return self.stats(project_id).counts
 
-    def count_by_status_per_project(self) -> dict[str, dict[str, int]]:
-        counts: dict[str, dict[str, int]] = {}
+    def stats(self, project_id: str) -> ImageStats:
+        return self._stats("WHERE i.project_id = :p", {"p": project_id}).get(
+            project_id, ImageStats()
+        )
+
+    def stats_per_project(self) -> dict[str, ImageStats]:
+        return self._stats("", {})
+
+    def _stats(self, where: str, params: dict) -> dict[str, ImageStats]:
+        """One grouped query by project and status, folded per project."""
         rows = self._conn.execute(
             text(
-                "SELECT project_id, status, COUNT(*) AS n FROM images "
-                "GROUP BY project_id, status"
-            )
+                "SELECT i.project_id, i.status, COUNT(*) AS n, MIN(i.id) AS first, "
+                "MAX(i.updated_at) AS image_edit, MAX(a.updated_at) AS label_edit "
+                "FROM images i LEFT JOIN annotations a ON a.image_id = i.id "
+                f"{where} GROUP BY i.project_id, i.status"
+            ),
+            params,
         )
+        stats: dict[str, ImageStats] = {}
         for row in rows:
-            counts.setdefault(row.project_id, dict.fromkeys(STATUSES, 0))
-            counts[row.project_id][row.status] = row.n
-        return counts
+            s = stats.setdefault(row.project_id, ImageStats())
+            s.counts[row.status] = row.n
+            s.cover_image_id = _first(s.cover_image_id, row.first)
+            if row.status in UNLABELED:
+                s.first_unlabeled_image_id = _first(
+                    s.first_unlabeled_image_id, row.first
+                )
+            edits = [e for e in (s.last_edited_at, row.image_edit, row.label_edit) if e]
+            s.last_edited_at = max(edits, default=None)
+        return stats
+
+
+def _first(current: str | None, candidate: str) -> str:
+    return candidate if current is None else min(current, candidate)

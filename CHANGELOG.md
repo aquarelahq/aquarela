@@ -15,6 +15,8 @@ All notable changes to Aquarela are listed here. The format follows
 - Roadmap.
 - Projects home page that lists every project with its image counts by status
   and opens any of them in the canvas.
+- Projects in the API report when they were last edited, a cover image and
+  their first unlabeled image.
 - Contributing guide, issue and pull request templates, CI that builds the
   web app, and a check that PR titles follow Conventional Commits.
 - Policy on AI tools and a 400 line limit for pull requests, checked in CI.

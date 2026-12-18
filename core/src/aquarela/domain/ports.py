@@ -8,6 +8,7 @@ from aquarela.domain.model import (
     Annotations,
     Image,
     ImagePage,
+    ImageStats,
     LabelClass,
     Project,
 )
@@ -66,8 +67,11 @@ class ImageRepository(Protocol):
     def count_by_status(self, project_id: str) -> dict[str, int]:
         """How many images of the project have each status."""
 
-    def count_by_status_per_project(self) -> dict[str, dict[str, int]]:
-        """`count_by_status` of every project that has images, by project id."""
+    def stats(self, project_id: str) -> ImageStats:
+        """Counts, cover, first unlabeled image and last edit of a project."""
+
+    def stats_per_project(self) -> dict[str, ImageStats]:
+        """`stats` of every project that has images, by project id, in one query."""
 
 
 class AnnotationRepository(Protocol):

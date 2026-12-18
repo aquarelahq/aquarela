@@ -1,10 +1,11 @@
 """Domain entities: plain dataclasses with no framework or storage details."""
 
 from dataclasses import dataclass, field
-from typing import Literal, get_args
+from typing import Literal, NamedTuple, get_args
 
 Status = Literal["todo", "in_progress", "in_review", "done"]
 STATUSES: tuple[str, ...] = get_args(Status)
+UNLABELED: tuple[str, ...] = ("todo", "in_progress")
 
 
 @dataclass
@@ -42,6 +43,26 @@ class Image:
     status: str
     created_at: int
     updated_at: int
+
+
+@dataclass
+class ImageStats:
+    """What a project's images add up to, for its summary."""
+
+    counts: dict[str, int] = field(default_factory=lambda: dict.fromkeys(STATUSES, 0))
+    last_edited_at: int | None = None
+    cover_image_id: str | None = None
+    first_unlabeled_image_id: str | None = None
+
+
+class ProjectSummary(NamedTuple):
+    """A project with its image counts and the fields of its card."""
+
+    project: Project
+    image_counts: dict[str, int]
+    edited_at: int
+    cover_image_id: str | None
+    first_unlabeled_image_id: str | None
 
 
 @dataclass

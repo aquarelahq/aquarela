@@ -36,6 +36,19 @@ The list and the detail add the image counts, with every status present:
 {"id": "01JA…", …, "image_counts": {"todo": 120, "in_progress": 3, "in_review": 0, "done": 40}}
 ```
 
+The list and the detail also add three summary fields:
+
+```json
+{"id": "01JA…", …, "edited_at": 1730000500000, "cover_image_id": "01JC…", "first_unlabeled_image_id": "01JC…"}
+```
+
+- `edited_at` is the latest `updated_at` among the project, its images and its
+  annotations, so renaming, changing a status and saving annotations all move it.
+  `updated_at` keeps changing only on rename.
+- `cover_image_id` is the first image by `id`, or `null` with no images.
+- `first_unlabeled_image_id` is the first image by `id` whose status is `todo`
+  or `in_progress`, or `null` when there is none.
+
 - `name` cannot be blank. Leading and trailing spaces are removed.
 - `path` must be an existing folder, or the server answers `422 invalid_path`.
   It is stored as an absolute path.
