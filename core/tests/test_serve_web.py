@@ -1,17 +1,11 @@
-"""Acceptance tests for serving the web app with the aquarela command (issue #9).
+"""Acceptance tests for serving the web app with aquarela (issue #9)."""
 
-Behaviour is checked in-process through the app and the folder-opening entry
-point of the command. Only what needs a real process (the command line, the
-exit code and the port) starts one.
-"""
-
+import json
 import os
 import re
-import signal
 import socket
 import subprocess
 import time
-import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -60,9 +54,7 @@ def served(run_command, folder):
 
 
 def projects(client):
-    response = client.get("/api/projects")
-    assert response.status_code == 200
-    return response.json()
+    return json_of(client, "/api/projects")
 
 
 def json_of(client, path):
@@ -98,8 +90,7 @@ def test_assets_referenced_by_index_html_are_served(served):
 def test_api_still_works_next_to_the_web_app(served):
     response = served.get("/api/health")
 
-    assert response.status_code == 200
-    assert response.content == b"ok"
+    assert (response.status_code, response.content) == (200, b"ok")
     assert isinstance(projects(served), list)
 
 
@@ -191,8 +182,7 @@ def test_command_without_a_folder_still_serves_the_api(run_command):
     with run_command() as client:
         response = client.get("/api/health")
 
-        assert response.status_code == 200
-        assert response.content == b"ok"
+        assert (response.status_code, response.content) == (200, b"ok")
         assert projects(client) == []
 
 
@@ -247,81 +237,48 @@ def pick_free_port():
         return sock.getsockname()[1]
 
 
-def port_is_free(port):
-    with socket.socket() as sock:
-        return sock.connect_ex((HOST, port)) != 0
-
-
 def command(args, port):
-    return ["uv", "run", "aquarela", *args, "--port", str(port), "--no-browser"]
+    return ["uv", "run", "aquarela", *args, "--port", f"{port}", "--no-browser"]
 
 
-@pytest.fixture
-def process_env(database):
-    return {**os.environ}
-
-
-def test_command_line_serves_a_relative_folder_on_the_given_port(
-    folder, process_env, tmp_path
-):
+def test_command_line_serves_a_relative_folder_on_the_given_port(folder, database):
     port = pick_free_port()
-    log = tmp_path / "server.log"
-    relative = os.path.relpath(folder, CORE_DIR)
-    with log.open("wb") as sink:
-        process = subprocess.Popen(
-            command([relative], port),
-            cwd=CORE_DIR,
-            env=process_env,
-            stdout=sink,
-            stderr=subprocess.STDOUT,
-            stdin=subprocess.DEVNULL,
-            start_new_session=True,
-        )
+    process = subprocess.Popen(
+        command([os.path.relpath(folder, CORE_DIR)], port),
+        cwd=CORE_DIR,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.STDOUT,
+    )
     try:
-        deadline = time.monotonic() + STARTUP_TIMEOUT
-        body = None
-        while time.monotonic() < deadline and body is None:
-            assert process.poll() is None, log.read_text(errors="replace")
+        url = f"http://{HOST}:{port}"
+        for _ in range(STARTUP_TIMEOUT * 4):
+            assert process.poll() is None
             try:
-                with urllib.request.urlopen(
-                    f"http://{HOST}:{port}/api/projects", timeout=5
-                ) as response:
-                    assert response.status == 200
-                    body = response.read()
-            except (OSError, urllib.error.URLError):
+                with urllib.request.urlopen(f"{url}/api/projects", timeout=5) as r:
+                    listed = json.loads(r.read())
+                break
+            except OSError:
                 time.sleep(0.25)
-        assert body is not None, log.read_text(errors="replace")
-        with urllib.request.urlopen(f"http://{HOST}:{port}/", timeout=5) as page:
-            assert page.status == 200
+        with urllib.request.urlopen(f"{url}/", timeout=5) as page:
             assert b'id="root"' in page.read()
-        assert str(folder.resolve()).encode() in body
+        assert [p["path"] for p in listed] == [str(folder.resolve())]
     finally:
-        if process.poll() is None:
-            try:
-                os.killpg(process.pid, signal.SIGTERM)
-                process.wait(timeout=10)
-            except (ProcessLookupError, subprocess.TimeoutExpired):
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                process.wait()
+        process.terminate()
+        process.wait(timeout=10)
 
 
-def test_missing_folder_exits_non_zero_without_serving(process_env, tmp_path):
+def test_missing_folder_exits_non_zero_without_serving(database, tmp_path):
     port = pick_free_port()
-
     result = subprocess.run(
         command([str(tmp_path / "nope")], port),
         cwd=CORE_DIR,
-        env=process_env,
         check=False,
         capture_output=True,
         text=True,
         timeout=STARTUP_TIMEOUT,
-        stdin=subprocess.DEVNULL,
     )
 
     assert result.returncode != 0
     assert str(tmp_path / "nope") in result.stdout + result.stderr
-    assert port_is_free(port)
+    with socket.socket() as sock:
+        assert sock.connect_ex((HOST, port)) != 0
