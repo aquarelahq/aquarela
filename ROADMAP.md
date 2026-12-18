@@ -3,19 +3,19 @@
 Where Aquarela is going. Finished work moves to the [changelog](CHANGELOG.md).
 The reasons behind each step are in the [design doc](DESIGN.md). Each item
 links to its issue, and the issues of a version are grouped in a
-[milestone](https://github.com/aquarelahq/aquarela/milestones).
+[milestone](https://github.com/pqbas/aquarela/milestones).
 
 ## v0.1. Label alone, locally
 
 - [x] Image canvas with pan, zoom and boxes
 - [x] [API](docs/api.md) and [data model](docs/data-model.md)
-- [x] Server skeleton and CI ([#3](https://github.com/aquarelahq/aquarela/issues/3))
-- [x] SQLite schema ([#4](https://github.com/aquarelahq/aquarela/issues/4))
-- [x] Projects and classes API ([#5](https://github.com/aquarelahq/aquarela/issues/5))
-- [x] Images API ([#6](https://github.com/aquarelahq/aquarela/issues/6))
-- [x] Annotations API ([#7](https://github.com/aquarelahq/aquarela/issues/7))
-- [x] Web app connected to the API ([#8](https://github.com/aquarelahq/aquarela/issues/8))
-- [x] Web app served from the binary ([#9](https://github.com/aquarelahq/aquarela/issues/9))
+- [x] Server skeleton and CI ([#3](https://github.com/pqbas/aquarela/issues/3))
+- [x] SQLite schema ([#4](https://github.com/pqbas/aquarela/issues/4))
+- [x] Projects and classes API ([#5](https://github.com/pqbas/aquarela/issues/5))
+- [x] Images API ([#6](https://github.com/pqbas/aquarela/issues/6))
+- [x] Annotations API ([#7](https://github.com/pqbas/aquarela/issues/7))
+- [x] Web app connected to the API ([#8](https://github.com/pqbas/aquarela/issues/8))
+- [x] Web app served from the binary ([#9](https://github.com/pqbas/aquarela/issues/9))
 - [ ] Polygons and points
 - [ ] Export to YOLO and COCO
 - [ ] Docker image and `uvx aquarela`

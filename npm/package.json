@@ -5,6 +5,6 @@
   "main": "index.js",
   "license": "MIT",
   "author": "Percy Cubas",
-  "repository": { "type": "git", "url": "git+https://github.com/aquarelahq/aquarela.git" },
+  "repository": { "type": "git", "url": "git+https://github.com/pqbas/aquarela.git" },
   "files": ["index.js", "README.md", "LICENSE"]
 }
