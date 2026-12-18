@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { listProjects, type ProjectSummary, type Status } from "./api";
 import { Link } from "./route";
+import { HomeRail, Shell } from "./Shell";
 
 const STATUSES: [Status, string][] = [
   ["todo", "To do"],
@@ -21,10 +22,7 @@ export function Home() {
   }, []);
 
   return (
-    <div className="app">
-      <header>
-        <div className="logo"><i />Aquarela</div>
-      </header>
+    <Shell rail={<HomeRail />}>
       <div className="home">
         <h2>Projects</h2>
         {state.kind === "loading" && <p className="empty">Loading...</p>}
@@ -48,6 +46,6 @@ export function Home() {
           );
         })}
       </div>
-    </div>
+    </Shell>
   );
 }

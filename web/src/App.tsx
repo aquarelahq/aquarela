@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas } from "./canvas/Canvas";
 import type { Box, LabelClass, Tool } from "./canvas/types";
 import { Link } from "./route";
+import { HomeRail, Shell } from "./Shell";
 import { ApiError, fileUrl, loadBoxes, loadProject, saveBoxes, setStatus, type ImageInfo, type OtherShape, type Project, type Status } from "./api";
 
 const STATUS: Record<Status, string> = {
@@ -38,6 +39,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
   const others = useRef(new Map<string, OtherShape[]>());
   const queue = useRef<Promise<void>>(Promise.resolve());
   const currentId = useRef<string | undefined>(undefined);
+  const wanted = useRef(new URLSearchParams(location.search).get("image"));
 
   const noClasses = classes.length === 0;
   const activeTool: Tool = noClasses ? "select" : tool;
@@ -56,6 +58,10 @@ export function ProjectView({ projectId }: { projectId: string }) {
           setClasses(data.classes);
           setItems(data.images);
           setActiveClass(data.classes[0]?.id ?? "");
+          const at = data.images.findIndex((i) => i.id === wanted.current);
+          if (at > 0) setIndex(at);
+          if (wanted.current) history.replaceState(null, "", `/projects/${projectId}`);
+          wanted.current = null;
         }
         setLoaded(true);
       },
@@ -128,53 +134,51 @@ export function ProjectView({ projectId }: { projectId: string }) {
 
   const counts = useMemo(() => Object.fromEntries(classes.map((c) => [c.id, boxes.filter((b) => b.cls === c.id).length])), [classes, boxes]);
 
-  if (missing) return <div className="app"><div className="notice"><h2>Project not found</h2><Link to="/">Back to projects</Link></div></div>;
+  if (missing) return <Shell rail={<HomeRail />}><div className="notice"><h2>Project not found</h2><Link to="/">Back to projects</Link></div></Shell>;
   if (unreachable) {
     return (
-      <div className="app">
+      <Shell rail={<HomeRail />}>
         <div className="notice">
           <Link to="/">Projects</Link>
           <p className="empty">Cannot reach the server. Check that aquarela is running and reload.</p>
         </div>
-      </div>
+      </Shell>
     );
   }
   if (!item) {
     return (
-      <div className="app">
+      <Shell rail={<HomeRail />}>
         <div className="notice">
           <Link to="/">Projects</Link>
           <p className="empty">{loaded ? "No images in this project." : "Loading..."}</p>
         </div>
-      </div>
+      </Shell>
     );
   }
 
   return (
-    <div className="app">
-      <header>
-        <div className="logo"><i />Aquarela</div>
-        <div className="crumb">{project?.name}</div>
-        <div className="spacer" />
-        <button className="btn primary">Export</button>
-      </header>
-
-      <nav className="tools">
-        <button className={`tool ${activeTool === "select" ? "on" : ""}`} onClick={() => setTool("select")} title="Select (V)">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 3l14 8-6 2-2 6z" /></svg>
-          <kbd>V</kbd>
-        </button>
-        <button
-          className={`tool ${activeTool === "box" ? "on" : ""}`}
-          onClick={() => !noClasses && setTool("box")}
-          aria-disabled={noClasses}
-          title={noClasses ? "No classes in this project" : "Box (B)"}
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="5" width="16" height="14" rx="1" /></svg>
-          <kbd>B</kbd>
-        </button>
-      </nav>
-
+    <Shell
+      panel
+      crumb={<><Link to="/">Projects</Link><s>/</s><b>{project?.name}</b></>}
+      action={<button className="btn primary">Export</button>}
+      rail={
+        <>
+          <button className={`tool ${activeTool === "select" ? "on" : ""}`} onClick={() => setTool("select")} title="Select (V)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 3l14 8-6 2-2 6z" /></svg>
+            <kbd>V</kbd>
+          </button>
+          <button
+            className={`tool ${activeTool === "box" ? "on" : ""}`}
+            onClick={() => !noClasses && setTool("box")}
+            aria-disabled={noClasses}
+            title={noClasses ? "No classes in this project" : "Box (B)"}
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="5" width="16" height="14" rx="1" /></svg>
+            <kbd>B</kbd>
+          </button>
+        </>
+      }
+    >
       <main>
         {image && (
           <Canvas
@@ -199,7 +203,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
 
       <aside>
         <section>
-          <Link to="/" className="back">Projects</Link>
+          <Link to="/" className="back"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Projects</Link>
           <div className="field"><span>Project</span><b>{project?.name}</b></div>
         </section>
         <section>
@@ -239,6 +243,6 @@ export function ProjectView({ projectId }: { projectId: string }) {
           ))}
         </section>
       </aside>
-    </div>
+    </Shell>
   );
 }
