@@ -34,8 +34,10 @@ All notable changes to Aquarela are listed here. The format follows
   after every change and changes the image status from the side panel.
 - `GET /api/projects` returns the image counts of every project, and
   `aquarela <folder>` opens that folder's project in the browser.
-- The projects home page and the canvas share one header and left rail, with a
-  breadcrumb, and Inter and JetBrains Mono ship with the app.
+- The projects home page shares the header and left rail with the canvas, shows
+  wide cards with a cover, edit time, progress bar and a link to the first
+  unlabeled image, and has search, sorting and an empty state. Inter and
+  JetBrains Mono ship with the app.
 
 ### Changed
 

@@ -4,7 +4,12 @@ export type Status = "todo" | "in_progress" | "in_review" | "done";
 export type ImageInfo = { id: string; name: string; width: number; height: number; status: Status };
 export type ImageCounts = Record<Status, number>;
 export type Project = { id: string; name: string; path: string };
-export type ProjectSummary = Project & { image_counts: ImageCounts };
+export type ProjectSummary = Project & {
+  image_counts: ImageCounts;
+  edited_at: number;
+  cover_image_id: string | null;
+  first_unlabeled_image_id: string | null;
+};
 
 type BoxShape = { id: string; class_id: string; type: "box"; x: number; y: number; w: number; h: number };
 export type OtherShape = { id: string; class_id: string; type: "polygon" | "point" };
