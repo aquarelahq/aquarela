@@ -33,10 +33,14 @@ export function ProjectView({ projectId }: { projectId: string }) {
   const [tool, setTool] = useState<Tool>("box");
   const [activeClass, setActiveClass] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const versions = useRef(new Map<string, number>());
   const others = useRef(new Map<string, OtherShape[]>());
   const queue = useRef<Promise<void>>(Promise.resolve());
   const currentId = useRef<string | undefined>(undefined);
+
+  const noClasses = classes.length === 0;
+  const activeTool: Tool = noClasses ? "select" : tool;
 
   const item: ImageInfo | undefined = items[index];
   currentId.current = item?.id;
@@ -79,8 +83,10 @@ export function ProjectView({ projectId }: { projectId: string }) {
     queue.current = queue.current.then(async () => {
       try {
         versions.current.set(id, await saveBoxes(id, versions.current.get(id) ?? 0, next, others.current.get(id) ?? []));
+        setSaveFailed(false);
       } catch (e) {
         if (e instanceof ApiError && e.status === 409) await applyServer(id);
+        else setSaveFailed(true);
       }
     });
   };
@@ -102,7 +108,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
       if (document.activeElement instanceof HTMLInputElement) return;
       const k = e.key.toLowerCase();
       if (k === "v") setTool("select");
-      if (k === "b") setTool("box");
+      if (k === "b" && !noClasses) setTool("box");
       const cls = classes.find((c) => c.key === e.key);
       if (cls) {
         setActiveClass(cls.id);
@@ -154,11 +160,16 @@ export function ProjectView({ projectId }: { projectId: string }) {
       </header>
 
       <nav className="tools">
-        <button className={`tool ${tool === "select" ? "on" : ""}`} onClick={() => setTool("select")} title="Select (V)">
+        <button className={`tool ${activeTool === "select" ? "on" : ""}`} onClick={() => setTool("select")} title="Select (V)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 3l14 8-6 2-2 6z" /></svg>
           <kbd>V</kbd>
         </button>
-        <button className={`tool ${tool === "box" ? "on" : ""}`} onClick={() => setTool("box")} title="Box (B)">
+        <button
+          className={`tool ${activeTool === "box" ? "on" : ""}`}
+          onClick={() => !noClasses && setTool("box")}
+          aria-disabled={noClasses}
+          title={noClasses ? "No classes in this project" : "Box (B)"}
+        >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="5" width="16" height="14" rx="1" /></svg>
           <kbd>B</kbd>
         </button>
@@ -171,7 +182,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
             boxes={boxes}
             classes={classes}
             activeClass={activeClass}
-            tool={tool}
+            tool={activeTool}
             selectedId={selectedId}
             onSelect={setSelectedId}
             onChange={setBoxes}
@@ -203,6 +214,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
         </section>
         <section>
           <h3>Classes</h3>
+          {noClasses && <p className="empty">No classes yet.</p>}
           {classes.map((c) => (
             <div key={c.id} className={`row ${c.id === activeClass ? "on" : ""}`} onClick={() => setActiveClass(c.id)}>
               <span className="dot" style={{ background: c.color }} />
@@ -214,7 +226,10 @@ export function ProjectView({ projectId }: { projectId: string }) {
         </section>
         <section>
           <h3>Labels <span>{boxes.length}</span></h3>
-          {boxes.length === 0 && <p className="empty">Press B and drag on the image to draw a box.</p>}
+          {saveFailed && <p className="empty error" role="alert">Could not save the labels. Reload the page to see what was saved.</p>}
+          {boxes.length === 0 && (
+            <p className="empty">{noClasses ? "This project has no classes yet, so boxes can't be drawn." : "Press B and drag on the image to draw a box."}</p>
+          )}
           {boxes.map((b) => (
             <div key={b.id} className={`row ${b.id === selectedId ? "on" : ""}`} onClick={() => { setTool("select"); setSelectedId(b.id); }}>
               <span className="dot" style={{ background: classes.find((c) => c.id === b.cls)?.color }} />

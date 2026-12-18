@@ -63,6 +63,8 @@ All notable changes to Aquarela are listed here. The format follows
 
 - The project page shows "Cannot reach the server" instead of loading forever when
   the core is down.
+- The canvas no longer lets you draw a box in a project with no classes, and a
+  failed save now shows a message instead of losing the box silently.
 
 ## [0.0.2] - 2026-10-25
 
