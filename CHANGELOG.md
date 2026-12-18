@@ -24,6 +24,8 @@ All notable changes to Aquarela are listed here. The format follows
 ### Changed
 
 - Release workflow actions updated to versions that run on Node.js 24.
+- The API doc now defines status codes, response bodies, validation rules,
+  annotation versions and the list of error codes.
 
 ## [0.0.2] - 2026-10-25
 

@@ -2,32 +2,69 @@
 
 Version 0.1. The core serves a JSON API under `/api`. All coordinates are in
 image pixels. IDs are ULIDs, so they are unique, sortable and can be created
-in the browser.
+in the browser. Times are Unix milliseconds.
+
+Unless an endpoint says otherwise, a successful `GET`, `PATCH` or `PUT` answers
+`200` with the resource, `POST` answers `201` with the new resource, and
+`DELETE` answers `204` with no body.
 
 ## Health
 
 ```
-GET    /api/health                    Answers "ok" when the server is running
+GET    /api/health                    Plain text "ok" when the server is running
 ```
 
 ## Projects
 
 ```
-GET    /api/projects                  List projects
+GET    /api/projects                  List projects, oldest first
 POST   /api/projects                  Create a project from a folder  {name, path}
 GET    /api/projects/{pid}            Project detail with image counts by status
 PATCH  /api/projects/{pid}            Rename  {name}
 DELETE /api/projects/{pid}            Delete the project (the images stay on disk)
 ```
 
+A project:
+
+```json
+{"id": "01JA…", "name": "Cats", "path": "/home/ana/cats", "created_at": 1730000000000, "updated_at": 1730000000000}
+```
+
+The detail adds the image counts, with every status present:
+
+```json
+{"id": "01JA…", …, "image_counts": {"todo": 120, "in_progress": 3, "in_review": 0, "done": 40}}
+```
+
+- `name` cannot be blank. Leading and trailing spaces are removed.
+- `path` must be an existing folder, or the server answers `422 invalid_path`.
+  It is stored as an absolute path.
+- Creating a project scans the root of the folder, without subfolders, for
+  `.jpg`, `.jpeg` and `.png` files. Hidden files and files that cannot be read
+  as images are skipped.
+
 ## Classes
 
 ```
 GET    /api/projects/{pid}/classes            List classes in panel order
 POST   /api/projects/{pid}/classes            Create  {name, color, key}
-PATCH  /api/projects/{pid}/classes/{cid}      Update  {name, color, key, position}
+PATCH  /api/projects/{pid}/classes/{cid}      Update any of  {name, color, key, position}
 DELETE /api/projects/{pid}/classes/{cid}      Delete (409 if any label uses it)
 ```
+
+A class:
+
+```json
+{"id": "01JA…", "name": "cat", "color": "#e86a92", "key": "1", "position": 0}
+```
+
+- `name` cannot be blank and is unique in the project (`409 name_taken`).
+- `color` is a hex color like `#e86a92`.
+- `key` is the hotkey that selects the class, a digit from `1` to `9`, or
+  `null` for none. It is unique in the project (`409 key_taken`).
+- A new class goes last. Setting `position` moves the class to that index,
+  counted from 0, and the others shift to make room. An index past the end
+  moves it last.
 
 ## Images
 
@@ -38,9 +75,16 @@ GET    /api/images/{iid}/file         The original file
 PATCH  /api/images/{iid}              Change status  {status}
 ```
 
-`status` is one of `todo`, `in_progress`, `in_review`, `done`. Pages use a
-cursor so they stay fast with 100,000 images. `next` is `null` on the last
-page.
+- `status` is one of `todo`, `in_progress`, `in_review`, `done`. New images
+  start as `todo`. Without `status` the list returns every image.
+- `name` is the file name inside the project folder.
+- Images are listed in the order they were found, by `id`.
+- `limit` goes from 1 to 1000 and is 100 by default.
+- `next` is the cursor for the following page, or `null` on the last page.
+  Pass it back as `cursor` without changing it. Cursors stay fast with 100,000
+  images.
+- `PATCH` answers with the image. `file` answers `404 not_found` when the file
+  is no longer on disk.
 
 ## Annotations
 
@@ -49,9 +93,13 @@ GET    /api/images/{iid}/annotations  {version, shapes}
 PUT    /api/images/{iid}/annotations  Replace all shapes  {version, shapes}
 ```
 
+`version` is an integer. An image with no annotations yet answers
+`{"version": 0, "shapes": []}`.
+
 `PUT` sends the `version` it last read. If someone saved in between, the
-server answers `409` and the client reloads. On success the server returns the
-new `version`.
+server answers `409 version_conflict` and the client reloads. On success the
+server answers `{"version": …}` with the new version, which is the old one plus
+1.
 
 A shape is a box, a polygon or a point, with `class_id` set to a class ID:
 
@@ -60,6 +108,15 @@ A shape is a box, a polygon or a point, with `class_id` set to a class ID:
 {"id": "01JB…", "class_id": "01JA…", "type": "polygon", "points": [[10, 20], [40, 22], [30, 60]]}
 {"id": "01JB…", "class_id": "01JA…", "type": "point", "x": 300, "y": 210}
 ```
+
+A `PUT` is rejected with `422 invalid_request`, and nothing is saved, when any
+shape breaks these rules:
+
+- `id` is unique among the image's shapes. The client creates it.
+- `class_id` is a class of the image's project.
+- Every coordinate is a number inside the image, from 0 to its width or
+  height.
+- A box has `w` and `h` greater than 0. A polygon has at least 3 points.
 
 In v0.2 live collaboration adds a WebSocket at `/api/images/{iid}/sync` that
 carries Yjs updates. The rest of the API stays the same.
@@ -77,3 +134,15 @@ Errors use the HTTP status code and this body:
 ```json
 {"error": {"code": "version_conflict", "message": "The annotations changed since you loaded them."}}
 ```
+
+`message` is for people and may change. Clients act on `code`:
+
+| Status | Code               | When                                                  |
+| ------ | ------------------ | ----------------------------------------------------- |
+| 404    | `not_found`        | The project, class, image or file does not exist      |
+| 409    | `name_taken`       | Another class in the project has that name            |
+| 409    | `key_taken`        | Another class in the project uses that key            |
+| 409    | `class_in_use`     | A class that some label uses cannot be deleted        |
+| 409    | `version_conflict` | The annotations changed since the client read them    |
+| 422    | `invalid_request`  | The body or a parameter is missing or not valid       |
+| 422    | `invalid_path`     | The project path is not a folder                      |
