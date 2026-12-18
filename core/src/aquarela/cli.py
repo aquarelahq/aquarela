@@ -5,17 +5,17 @@ from pathlib import Path
 
 import uvicorn
 
-from aquarela import folders
 from aquarela.app import app
 from aquarela.db.engine import database_url, make_engine, migrate
+from aquarela.db.sql.uow import SqlUnitOfWork
+from aquarela.services import projects
 
 
 def open_folder(folder: Path) -> None:
     url = database_url()
     migrate(url)
     engine = make_engine(url)
-    with engine.begin() as conn:
-        folders.open_folder(conn, folder.resolve())
+    projects.open_folder(SqlUnitOfWork(engine), folder.resolve())
     engine.dispose()
 
 

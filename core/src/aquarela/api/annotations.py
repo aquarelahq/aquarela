@@ -3,11 +3,11 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Body
 from pydantic import BaseModel, ConfigDict, Field, Strict, TypeAdapter, ValidationError
 
-from aquarela.api.deps import Conn
+from aquarela.api.deps import Conn, Uow
 from aquarela.db.repositories.annotations import AnnotationRepository
 from aquarela.db.repositories.classes import ClassRepository
-from aquarela.db.repositories.images import ImageRepository
 from aquarela.errors import ApiError
+from aquarela.services import images
 
 router = APIRouter(prefix="/api/images/{iid}/annotations")
 
@@ -66,14 +66,16 @@ def _corners(s: Box | Polygon | Point) -> list[tuple[float, float]]:
 
 
 @router.get("")
-def get_annotations(iid: str, conn: Conn) -> dict:
-    ImageRepository(conn).get(iid)
+def get_annotations(iid: str, conn: Conn, uow: Uow) -> dict:
+    images.get_image(uow, iid)
     return AnnotationRepository(conn).get(iid)
 
 
 @router.put("")
-def put_annotations(iid: str, conn: Conn, data: Annotated[Any, Body()] = None) -> dict:
-    image = ImageRepository(conn).get(iid)
+def put_annotations(
+    iid: str, conn: Conn, uow: Uow, data: Annotated[Any, Body()] = None
+) -> dict:
+    image = images.get_image(uow, iid)
     body = _parse(data)
     classes = {c["id"] for c in ClassRepository(conn, image.project_id).list()}
     ids = [s.id for s in body.shapes]

@@ -1,64 +1,54 @@
-from pathlib import Path
-from typing import Annotated
+from fastapi import APIRouter, Response
+from pydantic import BaseModel, Field
 
-from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel, Field, field_validator
-
-from aquarela import folders
-from aquarela.api.deps import Conn
-from aquarela.db.repositories.projects import ProjectRepository
-from aquarela.errors import ApiError
+from aquarela.api.deps import Uow
+from aquarela.api.schemas import NonBlank
+from aquarela.domain.model import Project
+from aquarela.services import projects
 
 router = APIRouter(prefix="/api/projects")
 
 
 class Name(BaseModel):
-    name: str = Field(min_length=1)
-
-    @field_validator("name")
-    @classmethod
-    def _strip(cls, v: str) -> str:
-        v = v.strip()
-        if not v:
-            raise ValueError("must not be blank")
-        return v
+    name: NonBlank
 
 
 class ProjectIn(Name):
     path: str = Field(min_length=1)
 
 
-def repo(conn: Conn) -> ProjectRepository:
-    return ProjectRepository(conn)
-
-
-Projects = Annotated[ProjectRepository, Depends(repo)]
+def project_out(p: Project) -> dict:
+    return {
+        "id": p.id,
+        "name": p.name,
+        "path": p.path,
+        "created_at": p.created_at,
+        "updated_at": p.updated_at,
+    }
 
 
 @router.get("")
-def list_projects(projects: Projects) -> list[dict]:
-    return projects.list()
+def list_projects(uow: Uow) -> list[dict]:
+    return [project_out(p) for p in projects.list_projects(uow)]
 
 
 @router.post("", status_code=201)
-def create_project(data: ProjectIn, projects: Projects, conn: Conn) -> dict:
-    root = Path(data.path).expanduser()
-    if not root.is_dir():
-        raise ApiError(422, "invalid_path", "The path is not a folder.")
-    return folders.create_project(conn, data.name, root.resolve())
+def create_project(data: ProjectIn, uow: Uow) -> dict:
+    return project_out(projects.create_project(uow, data.name, data.path))
 
 
 @router.get("/{pid}")
-def project_detail(pid: str, projects: Projects) -> dict:
-    return {**projects.get(pid), "image_counts": projects.image_counts(pid)}
+def project_detail(pid: str, uow: Uow) -> dict:
+    project, counts = projects.project_detail(uow, pid)
+    return {**project_out(project), "image_counts": counts}
 
 
 @router.patch("/{pid}")
-def rename_project(pid: str, data: Name, projects: Projects) -> dict:
-    return projects.rename(pid, data.name)
+def rename_project(pid: str, data: Name, uow: Uow) -> dict:
+    return project_out(projects.rename_project(uow, pid, data.name))
 
 
 @router.delete("/{pid}", status_code=204)
-def delete_project(pid: str, projects: Projects) -> Response:
-    projects.delete(pid)
+def delete_project(pid: str, uow: Uow) -> Response:
+    projects.delete_project(uow, pid)
     return Response(status_code=204)
