@@ -41,6 +41,8 @@ All notable changes to Aquarela are listed here. The format follows
   repositories) packages, with the command in `cli.py`.
 - The Python core has a `domain` package with entities, repository contracts
   and errors. The API maps those errors to HTTP codes in one place.
+- SQL repositories and a unit of work in `db/sql` implement those contracts
+  with portable SQL and return domain objects.
 
 ## [0.0.2] - 2026-10-25
 
