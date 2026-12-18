@@ -83,3 +83,16 @@ class SqlImageRepository:
         for row in rows:
             counts[row.status] = row.n
         return counts
+
+    def count_by_status_per_project(self) -> dict[str, dict[str, int]]:
+        counts: dict[str, dict[str, int]] = {}
+        rows = self._conn.execute(
+            text(
+                "SELECT project_id, status, COUNT(*) AS n FROM images "
+                "GROUP BY project_id, status"
+            )
+        )
+        for row in rows:
+            counts.setdefault(row.project_id, dict.fromkeys(STATUSES, 0))
+            counts[row.project_id][row.status] = row.n
+        return counts

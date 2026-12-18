@@ -29,7 +29,10 @@ def project_out(p: Project) -> dict:
 
 @router.get("")
 def list_projects(uow: Uow) -> list[dict]:
-    return [project_out(p) for p in projects.list_projects(uow)]
+    return [
+        {**project_out(p), "image_counts": counts}
+        for p, counts in projects.list_projects(uow)
+    ]
 
 
 @router.post("", status_code=201)

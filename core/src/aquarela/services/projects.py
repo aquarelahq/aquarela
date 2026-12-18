@@ -3,15 +3,20 @@
 from pathlib import Path
 
 from aquarela.domain.errors import InvalidPath, NotFound
-from aquarela.domain.model import Image, Project
+from aquarela.domain.model import STATUSES, Image, Project
 from aquarela.domain.ports import UnitOfWork
 from aquarela.folders import scan
 from aquarela.ids import new_id, now_ms
 
 
-def list_projects(uow: UnitOfWork) -> list[Project]:
+def list_projects(uow: UnitOfWork) -> list[tuple[Project, dict[str, int]]]:
+    """Every project, oldest first, with how many of its images have each status."""
     with uow:
-        return uow.projects.get_all()
+        counts = uow.images.count_by_status_per_project()
+        return [
+            (p, counts.get(p.id, dict.fromkeys(STATUSES, 0)))
+            for p in uow.projects.get_all()
+        ]
 
 
 def get_project(uow: UnitOfWork, pid: str) -> Project:

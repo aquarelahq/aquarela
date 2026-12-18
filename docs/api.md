@@ -17,7 +17,7 @@ GET    /api/health                    Plain text "ok" when the server is running
 ## Projects
 
 ```
-GET    /api/projects                  List projects, oldest first
+GET    /api/projects                  List projects, oldest first, with image counts
 POST   /api/projects                  Create a project from a folder  {name, path}
 GET    /api/projects/{pid}            Project detail with image counts by status
 PATCH  /api/projects/{pid}            Rename  {name}
@@ -30,7 +30,7 @@ A project:
 {"id": "01JA…", "name": "Cats", "path": "/home/ana/cats", "created_at": 1730000000000, "updated_at": 1730000000000}
 ```
 
-The detail adds the image counts, with every status present:
+The list and the detail add the image counts, with every status present:
 
 ```json
 {"id": "01JA…", …, "image_counts": {"todo": 120, "in_progress": 3, "in_review": 0, "done": 40}}
