@@ -102,3 +102,4 @@ h3 {
 .empty { color: var(--faint); padding: 4px 6px; }
 .review { display: flex; gap: 8px; }
 .review .btn { flex: 1; }
+.field select { background: #232327; color: var(--text); border: 1px solid #333; border-radius: 6px; padding: 2px 6px; font: inherit; }

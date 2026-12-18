@@ -24,6 +24,8 @@ All notable changes to Aquarela are listed here. The format follows
   listed by status with cursor pages, downloaded and moved between statuses.
 - Annotation endpoints. Shapes are saved and read back per image, and a save
   with a stale version answers 409.
+- The web app loads the project, images and labels from the API, saves labels
+  after every change and changes the image status from the side panel.
 
 ### Changed
 

@@ -1,0 +1,64 @@
+import type { Box, LabelClass } from "./canvas/types";
+
+export type Status = "todo" | "in_progress" | "in_review" | "done";
+export type ImageInfo = { id: string; name: string; width: number; height: number; status: Status };
+export type Project = { id: string; name: string };
+
+type BoxShape = { id: string; class_id: string; type: "box"; x: number; y: number; w: number; h: number };
+export type OtherShape = { id: string; class_id: string; type: "polygon" | "point" };
+type Shape = BoxShape | OtherShape;
+const isBox = (s: Shape): s is BoxShape => s.type === "box";
+type ApiClass = { id: string; name: string; color: string; key: string | null };
+
+export class ApiError extends Error {
+  constructor(public status: number) {
+    super(`API error ${status}`);
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`/api${path}`, {
+    ...init,
+    headers: init?.body ? { "Content-Type": "application/json" } : undefined,
+  });
+  if (!res.ok) throw new ApiError(res.status);
+  return res.json() as Promise<T>;
+}
+
+const send = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
+
+export const fileUrl = (imageId: string) => `/api/images/${imageId}/file`;
+
+export async function loadProject() {
+  const [project] = await request<Project[]>("/projects");
+  if (!project) return null;
+  const classes = await request<ApiClass[]>(`/projects/${project.id}/classes`);
+  const images: ImageInfo[] = [];
+  let cursor = "";
+  do {
+    const page = await request<{ items: ImageInfo[]; next: string | null }>(
+      `/projects/${project.id}/images?limit=1000${cursor}`,
+    );
+    images.push(...page.items);
+    cursor = page.next ? `&cursor=${encodeURIComponent(page.next)}` : "";
+  } while (cursor);
+  const labelClasses: LabelClass[] = classes.map((c) => ({ id: c.id, name: c.name, color: c.color, key: c.key ?? "" }));
+  return { project, classes: labelClasses, images };
+}
+
+export async function loadBoxes(imageId: string) {
+  const res = await request<{ version: number; shapes: Shape[] }>(`/images/${imageId}/annotations`);
+  const boxes: Box[] = res.shapes.filter(isBox).map((s) => ({ id: s.id, cls: s.class_id, x: s.x, y: s.y, w: s.w, h: s.h }));
+  const others = res.shapes.filter((s): s is OtherShape => !isBox(s));
+  return { version: res.version, boxes, others };
+}
+
+export async function saveBoxes(imageId: string, version: number, boxes: Box[], others: OtherShape[]) {
+  const drawn: Shape[] = boxes.map((b) => ({ id: b.id, class_id: b.cls, type: "box", x: b.x, y: b.y, w: b.w, h: b.h }));
+  const shapes = [...drawn, ...others];
+  const res = await request<{ version: number }>(`/images/${imageId}/annotations`, send("PUT", { version, shapes }));
+  return res.version;
+}
+
+export const setStatus = (imageId: string, status: Status) =>
+  request<ImageInfo>(`/images/${imageId}`, send("PATCH", { status }));
