@@ -27,6 +27,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
   const [items, setItems] = useState<ImageInfo[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [missing, setMissing] = useState(false);
+  const [unreachable, setUnreachable] = useState(false);
   const [boxes, setLocalBoxes] = useState<Box[]>([]);
   const [index, setIndex] = useState(0);
   const [tool, setTool] = useState<Tool>("box");
@@ -42,16 +43,20 @@ export function ProjectView({ projectId }: { projectId: string }) {
   const image = useImage(item ? fileUrl(item.id) : "");
 
   useEffect(() => {
-    loadProject(projectId).then((data) => {
-      if (!data) setMissing(true);
-      else {
-        setProject(data.project);
-        setClasses(data.classes);
-        setItems(data.images);
-        setActiveClass(data.classes[0]?.id ?? "");
-      }
-      setLoaded(true);
-    });
+    setUnreachable(false);
+    loadProject(projectId).then(
+      (data) => {
+        if (!data) setMissing(true);
+        else {
+          setProject(data.project);
+          setClasses(data.classes);
+          setItems(data.images);
+          setActiveClass(data.classes[0]?.id ?? "");
+        }
+        setLoaded(true);
+      },
+      () => setUnreachable(true),
+    );
   }, [projectId]);
 
   const applyServer = async (id: string) => {
@@ -64,7 +69,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
   useEffect(() => {
     if (!item) return;
     setLocalBoxes([]);
-    applyServer(item.id);
+    applyServer(item.id).catch(() => setUnreachable(true));
   }, [item?.id]);
 
   const setBoxes = (next: Box[]) => {
@@ -118,6 +123,16 @@ export function ProjectView({ projectId }: { projectId: string }) {
   const counts = useMemo(() => Object.fromEntries(classes.map((c) => [c.id, boxes.filter((b) => b.cls === c.id).length])), [classes, boxes]);
 
   if (missing) return <div className="app"><div className="notice"><h2>Project not found</h2><Link to="/">Back to projects</Link></div></div>;
+  if (unreachable) {
+    return (
+      <div className="app">
+        <div className="notice">
+          <Link to="/">Projects</Link>
+          <p className="empty">Cannot reach the server. Check that aquarela is running and reload.</p>
+        </div>
+      </div>
+    );
+  }
   if (!item) {
     return (
       <div className="app">

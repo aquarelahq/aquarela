@@ -57,6 +57,11 @@ All notable changes to Aquarela are listed here. The format follows
 - The `aquarela <folder>` tests run in-process and start a real command only for
   the command line and the exit code, so they take seconds instead of a minute.
 
+### Fixed
+
+- The project page shows "Cannot reach the server" instead of loading forever when
+  the core is down.
+
 ## [0.0.2] - 2026-10-25
 
 ### Added
