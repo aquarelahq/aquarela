@@ -1,7 +1,7 @@
 from sqlalchemy import Connection, text
 
 from aquarela.errors import ApiError
-from aquarela.utils import new_id, now_ms
+from aquarela.ids import new_id, now_ms
 
 STATUSES = ("todo", "in_progress", "in_review", "done")
 

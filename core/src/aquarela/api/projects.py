@@ -3,13 +3,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import Connection
 
-from aquarela.deps import Conn
+from aquarela import folders
+from aquarela.api.deps import Conn
+from aquarela.db.repositories.projects import ProjectRepository
 from aquarela.errors import ApiError
-from aquarela.repositories.images import ImageRepository
-from aquarela.repositories.projects import ProjectRepository
-from aquarela.utils import scan
 
 router = APIRouter(prefix="/api/projects")
 
@@ -47,19 +45,7 @@ def create_project(data: ProjectIn, projects: Projects, conn: Conn) -> dict:
     root = Path(data.path).expanduser()
     if not root.is_dir():
         raise ApiError(422, "invalid_path", "The path is not a folder.")
-    return _create(conn, data.name, root.resolve())
-
-
-def _create(conn: Connection, name: str, root: Path) -> dict:
-    project = ProjectRepository(conn).create(name, str(root))
-    ImageRepository(conn).add_many(project["id"], scan(root))
-    return project
-
-
-def open_folder(conn: Connection, root: Path) -> dict:
-    """The project for an absolute folder path, created and scanned the first time."""
-    found = ProjectRepository(conn).find_by_path(str(root))
-    return found or _create(conn, root.name or str(root), root)
+    return folders.create_project(conn, data.name, root.resolve())
 
 
 @router.get("/{pid}")

@@ -3,7 +3,7 @@ import json
 from sqlalchemy import Connection, text
 
 from aquarela.errors import ApiError
-from aquarela.utils import now_ms
+from aquarela.ids import now_ms
 
 
 class AnnotationRepository:

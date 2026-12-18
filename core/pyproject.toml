@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [project.scripts]
-aquarela = "aquarela.app:main"
+aquarela = "aquarela.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/pqbas/aquarela"

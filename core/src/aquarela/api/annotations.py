@@ -3,11 +3,11 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Body
 from pydantic import BaseModel, ConfigDict, Field, Strict, TypeAdapter, ValidationError
 
-from aquarela.deps import Conn
+from aquarela.api.deps import Conn
+from aquarela.db.repositories.annotations import AnnotationRepository
+from aquarela.db.repositories.classes import ClassRepository
+from aquarela.db.repositories.images import ImageRepository
 from aquarela.errors import ApiError
-from aquarela.repositories.annotations import AnnotationRepository
-from aquarela.repositories.classes import ClassRepository
-from aquarela.repositories.images import ImageRepository
 
 router = APIRouter(prefix="/api/images/{iid}/annotations")
 
