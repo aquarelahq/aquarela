@@ -9,7 +9,13 @@ from aquarela.domain.errors import (
     NotFound,
     VersionConflict,
 )
-from aquarela.domain.model import STATUSES, Annotations, ImagePage
+from aquarela.domain.model import (
+    STATUSES,
+    UNLABELED,
+    Annotations,
+    ImagePage,
+    ImageStats,
+)
 
 
 class FakeRepository:
@@ -98,9 +104,22 @@ class FakeImages(FakeRepository):
                 counts[image.status] += 1
         return counts
 
-    def count_by_status_per_project(self):
+    def stats(self, project_id):
+        mine = sorted(
+            (i for i in self.items.values() if i.project_id == project_id),
+            key=lambda i: i.id,
+        )
+        unlabeled = [i.id for i in mine if i.status in UNLABELED]
+        return ImageStats(
+            counts=self.count_by_status(project_id),
+            last_edited_at=max((i.updated_at for i in mine), default=None),
+            cover_image_id=mine[0].id if mine else None,
+            first_unlabeled_image_id=unlabeled[0] if unlabeled else None,
+        )
+
+    def stats_per_project(self):
         ids = {i.project_id for i in self.items.values()}
-        return {pid: self.count_by_status(pid) for pid in ids}
+        return {pid: self.stats(pid) for pid in ids}
 
 
 class FakeAnnotations:

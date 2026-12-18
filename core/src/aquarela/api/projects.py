@@ -3,7 +3,7 @@ from pydantic import BaseModel, Field
 
 from aquarela.api.deps import Uow
 from aquarela.api.schemas import NonBlank
-from aquarela.domain.model import Project
+from aquarela.domain.model import Project, ProjectSummary
 from aquarela.services import projects
 
 router = APIRouter(prefix="/api/projects")
@@ -27,12 +27,19 @@ def project_out(p: Project) -> dict:
     }
 
 
+def summary_out(s: ProjectSummary) -> dict:
+    return {
+        **project_out(s.project),
+        "image_counts": s.image_counts,
+        "edited_at": s.edited_at,
+        "cover_image_id": s.cover_image_id,
+        "first_unlabeled_image_id": s.first_unlabeled_image_id,
+    }
+
+
 @router.get("")
 def list_projects(uow: Uow) -> list[dict]:
-    return [
-        {**project_out(p), "image_counts": counts}
-        for p, counts in projects.list_projects(uow)
-    ]
+    return [summary_out(s) for s in projects.list_projects(uow)]
 
 
 @router.post("", status_code=201)
@@ -42,8 +49,7 @@ def create_project(data: ProjectIn, uow: Uow) -> dict:
 
 @router.get("/{pid}")
 def project_detail(pid: str, uow: Uow) -> dict:
-    project, counts = projects.project_detail(uow, pid)
-    return {**project_out(project), "image_counts": counts}
+    return summary_out(projects.project_detail(uow, pid))
 
 
 @router.patch("/{pid}")

@@ -3,19 +3,18 @@
 from pathlib import Path
 
 from aquarela.domain.errors import InvalidPath, NotFound
-from aquarela.domain.model import STATUSES, Image, Project
+from aquarela.domain.model import Image, ImageStats, Project, ProjectSummary
 from aquarela.domain.ports import UnitOfWork
 from aquarela.folders import scan
 from aquarela.ids import new_id, now_ms
 
 
-def list_projects(uow: UnitOfWork) -> list[tuple[Project, dict[str, int]]]:
-    """Every project, oldest first, with how many of its images have each status."""
+def list_projects(uow: UnitOfWork) -> list[ProjectSummary]:
+    """Every project, oldest first, with the summary of its images."""
     with uow:
-        counts = uow.images.count_by_status_per_project()
+        stats = uow.images.stats_per_project()
         return [
-            (p, counts.get(p.id, dict.fromkeys(STATUSES, 0)))
-            for p in uow.projects.get_all()
+            _summary(p, stats.get(p.id, ImageStats())) for p in uow.projects.get_all()
         ]
 
 
@@ -24,10 +23,21 @@ def get_project(uow: UnitOfWork, pid: str) -> Project:
         return uow.projects.get(pid)
 
 
-def project_detail(uow: UnitOfWork, pid: str) -> tuple[Project, dict[str, int]]:
-    """The project and how many of its images have each status."""
+def project_detail(uow: UnitOfWork, pid: str) -> ProjectSummary:
+    """The project with the summary of its images."""
     with uow:
-        return uow.projects.get(pid), uow.images.count_by_status(pid)
+        return _summary(uow.projects.get(pid), uow.images.stats(pid))
+
+
+def _summary(project: Project, stats: ImageStats) -> ProjectSummary:
+    """`edited_at` is the latest change to the project, its images or its labels."""
+    return ProjectSummary(
+        project=project,
+        image_counts=stats.counts,
+        edited_at=max(project.updated_at, stats.last_edited_at or 0),
+        cover_image_id=stats.cover_image_id,
+        first_unlabeled_image_id=stats.first_unlabeled_image_id,
+    )
 
 
 def create_project(uow: UnitOfWork, name: str, path: str) -> Project:
