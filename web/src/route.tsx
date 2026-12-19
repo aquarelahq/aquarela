@@ -4,6 +4,11 @@ const notifyRoute = () => {
   window.dispatchEvent(new PopStateEvent("popstate"));
 };
 
+export function navigate(to: string) {
+  history.pushState(null, "", to);
+  notifyRoute();
+}
+
 export function useRoute() {
   const [path, setPath] = useState(location.pathname);
   useEffect(() => {
@@ -21,8 +26,7 @@ export function Link({ to, onClick: userClick, children, ...rest }: LinkProps) {
     userClick?.(e);
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    history.pushState(null, "", to);
-    notifyRoute();
+    navigate(to);
   };
   return <a {...rest} href={to} onClick={onClick}>{children}</a>;
 }

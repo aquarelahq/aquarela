@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { listProjects, type ProjectSummary } from "./api";
 import { ProjectCard, FolderIcon, totalOf } from "./ProjectCard";
+import { NewProject } from "./NewProject";
 import { HomeRail, Shell } from "./Shell";
 
 type State = { kind: "loading" } | { kind: "error" } | { kind: "ready"; projects: ProjectSummary[] };
@@ -12,7 +13,6 @@ const SORTS: [Sort, string][] = [
   ["created", "Created"],
 ];
 
-const COMMAND = "aquarela <folder>";
 const num = (n: number) => n.toLocaleString("en-US");
 const LEGEND = [
   ["d", "Done"],
@@ -28,29 +28,36 @@ function sortProjects(projects: ProjectSummary[], sort: Sort): ProjectSummary[] 
   return copy.sort((a, b) => b.edited_at - a.edited_at);
 }
 
-function EmptyState() {
-  const [copied, setCopied] = useState(false);
-  const copy = () => {
-    void navigator.clipboard.writeText(COMMAND).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1200);
-    });
-  };
+function PlusIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+function NewButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="btn primary newbtn" onClick={onClick}>
+      <PlusIcon />
+      New project
+    </button>
+  );
+}
+
+function EmptyState({ onNew }: { onNew: () => void }) {
   return (
     <div className="emptywrap">
       <div className="blank">
         <div className="ic"><FolderIcon /></div>
-        <p>No projects yet. Point Aquarela at a folder of images to start one.</p>
-        <div className="cmd">
-          <s>$</s> <code>{COMMAND}</code>
-          <button type="button" className="copy" onClick={copy}>{copied ? "Copied" : "Copy"}</button>
-        </div>
+        <p>No projects yet. Create one to start labeling.</p>
+        <NewButton onClick={onNew} />
       </div>
     </div>
   );
 }
 
-function Projects({ projects }: { projects: ProjectSummary[] }) {
+function Projects({ projects, onNew }: { projects: ProjectSummary[]; onNew: () => void }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("edited");
   const search = useRef<HTMLInputElement>(null);
@@ -109,19 +116,21 @@ function Projects({ projects }: { projects: ProjectSummary[] }) {
             {SORTS.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
           </select>
         </label>
+        <NewButton onClick={onNew} />
       </div>
       {shown.length === 0 ? (
         <p className="nomatch">No projects match "{query.trim()}".</p>
       ) : (
         <ul className="grid">{shown.map((p) => <ProjectCard key={p.id} p={p} />)}</ul>
       )}
-      <p className="hint">Projects come from folders. Start another with <code>{COMMAND}</code></p>
     </div>
   );
 }
 
 export function Home() {
   const [state, setState] = useState<State>({ kind: "loading" });
+  const [creating, setCreating] = useState(false);
+  const openForm = () => setCreating(true);
   useEffect(() => {
     listProjects().then(
       (projects) => setState({ kind: "ready", projects }),
@@ -134,7 +143,8 @@ export function Home() {
       <main>
         {state.kind === "loading" && <p className="empty pad">Loading...</p>}
         {state.kind === "error" && <p className="empty pad">Cannot reach the server. Check that aquarela is running and reload.</p>}
-        {state.kind === "ready" && (state.projects.length === 0 ? <EmptyState /> : <Projects projects={state.projects} />)}
+        {state.kind === "ready" && (state.projects.length === 0 ? <EmptyState onNew={openForm} /> : <Projects projects={state.projects} onNew={openForm} />)}
+        {creating && state.kind === "ready" && <NewProject onClose={() => setCreating(false)} />}
       </main>
     </Shell>
   );
