@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { loadClasses, type GridImage, type Project, type Status } from "./api";
 import { gridUrl, imageUrl, lastViewed, rememberLast, rememberReturn, rememberTop, savedTop, STATUSES, STATUS_LABEL, statusOf } from "./gridMemory";
 import { loadMore, retry, useImageList } from "./imageStore";
-import { HomeRail, Shell } from "./Shell";
+import { HomeRail, ProjectTabs, Shell } from "./Shell";
 import { Link, replace, useRoute } from "./route";
 import { Thumb } from "./Thumb";
 import { ACCEPT, collectDropped, hasFiles } from "./upload/files";
@@ -259,6 +259,7 @@ export function Grid({ project, refresh, onFiles, panel }: Props) {
     <Shell
       rail={<HomeRail />}
       crumb={<><Link to="/">Projects</Link><s>/</s><b title={project.name}>{project.name}</b></>}
+      tabs={<ProjectTabs projectId={project.id} current="images" />}
       action={
         <div className="actions">
           <button type="button" className="btn primary newbtn" onClick={choose}>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { getProject, type ImageInfo, type Project } from "./api";
 import { ProjectView } from "./App";
+import { ClassesPage } from "./ClassesPage";
 import { Grid } from "./Grid";
 import { forgetMemory } from "./gridMemory";
 import { appendImages, forgetProject } from "./imageStore";
@@ -19,7 +20,7 @@ function Notice({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function ProjectScope({ projectId, imageId }: { projectId: string; imageId: string | null }) {
+export function ProjectScope({ projectId, imageId, view }: { projectId: string; imageId: string | null; view: "images" | "classes" }) {
   const [state, setState] = useState<State>({ kind: "loading" });
 
   const refresh = useCallback(() => {
@@ -64,6 +65,7 @@ export function ProjectScope({ projectId, imageId }: { projectId: string; imageI
       </Notice>
     );
   }
+  if (view === "classes") return <ClassesPage project={state.project} />;
   if (imageId) return <ProjectView project={state.project} imageId={imageId} panel={panel} />;
   return <Grid project={state.project} refresh={refresh} onFiles={upload.start} panel={panel} />;
 }

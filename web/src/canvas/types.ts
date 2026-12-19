@@ -14,6 +14,7 @@ export type LabelClass = {
   name: string;
   color: string;
   key: string;
+  shapes: number;
 };
 
 export type Tool = "select" | "box";
