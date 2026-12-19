@@ -8,6 +8,7 @@ All notable changes to Aquarela are listed here. The format follows
 
 ### Added
 
+- Add images to a project from the app with a file picker, sent in batches with progress and a summary of the files that were not added.
 - Design doc.
 - Web app with the image canvas. It supports pan, zoom, boxes, classes and
   moving between images.
@@ -100,12 +101,16 @@ All notable changes to Aquarela are listed here. The format follows
 
 ### Added
 
+- Add images to a project from the app with a file picker, sent in batches with progress and a summary of the files that were not added.
+
 - Release workflow that publishes to PyPI, npm and crates.io with Trusted
   Publishing.
 
 ## [0.0.1] - 2026-10-24
 
 ### Added
+
+- Add images to a project from the app with a file picker, sent in batches with progress and a summary of the files that were not added.
 
 - Placeholder packages that reserve the name on PyPI, npm and crates.io.
 

@@ -88,3 +88,14 @@ export const setStatus = (imageId: string, status: Status) =>
   request<ImageInfo>(`/images/${imageId}`, send("PATCH", { status }));
 
 export const createProject = (name: string) => request<Project>("/projects", send("POST", { name }));
+
+export type UploadFailure = { file: string; error: { code: string; message: string } };
+export type UploadResult = { added: ImageInfo[]; failed: UploadFailure[] };
+
+export async function uploadImages(projectId: string, files: File[]): Promise<UploadResult> {
+  const body = new FormData();
+  for (const file of files) body.append("files", file, file.name);
+  const res = await fetch(`/api/projects/${projectId}/images`, { method: "POST", body });
+  if (!res.ok) throw await failure(res);
+  return res.json() as Promise<UploadResult>;
+}
