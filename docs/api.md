@@ -176,7 +176,9 @@ PATCH  /api/images/{iid}              Change status  {status}
   up, with a minimum of 1. Otherwise the size stays the same. So 1000 by 500
   gives 384 by 192, and 10000 by 3 gives 384 by 1. The size is exact.
 - **Colors.** The JPEG is always 8-bit RGB, whatever the original: grayscale,
-  palette, 16-bit and CMYK images are converted. Transparent and partly
+  palette, 16-bit and CMYK images are converted. A 16-bit value is divided
+  by 256, so 32768 becomes 128. CMYK becomes RGB as red `(255 - C) * (255 - K) /
+  255`, and likewise green from `M` and blue from `Y`, so `K` 255 is black. Transparent and partly
   transparent pixels are blended over white, so a channel `c` with opacity
   `a` (0 to 1) becomes `c * a + 255 * (1 - a)`. An animated WebP shows its
   first frame. JPEG is lossy, so tests compare the color of a plain area

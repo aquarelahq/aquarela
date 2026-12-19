@@ -1,6 +1,6 @@
 import json
 
-from sqlalchemy import Connection, text
+from sqlalchemy import Connection, bindparam, text
 
 from aquarela.domain.errors import VersionConflict
 from aquarela.domain.model import Annotations
@@ -49,6 +49,15 @@ class SqlAnnotationRepository:
             for (shapes,) in rows
             for s in json.loads(shapes)
         )
+
+    def shapes_of(self, image_ids: list[str]) -> dict[str, list[dict]]:
+        if not image_ids:
+            return {}
+        query = text(
+            "SELECT image_id, shapes FROM annotations WHERE image_id IN :ids"
+        ).bindparams(bindparam("ids", expanding=True))
+        rows = self._conn.execute(query, {"ids": image_ids})
+        return {row.image_id: json.loads(row.shapes) for row in rows}
 
     def _save(self, sql: str, annotations: Annotations) -> None:
         """Compare-and-set: the version check and the write are one statement."""
