@@ -8,6 +8,7 @@ All notable changes to Aquarela are listed here. The format follows
 
 ### Added
 
+- Open an image from the project page at its own address, so reloading the canvas reopens the same image. The canvas links back to the project page, and Esc returns to the grid.
 - A project page between the home and the canvas, with a grid of image thumbnails that shows each image's status and boxes and stays fast with thousands of images.
 - Add images to a project from the app with a file picker, sent in batches with progress and a summary of the files that were not added.
 - Design doc.

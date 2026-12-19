@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { loadClasses, type Project } from "./api";
-import { imageUrl } from "./gridMemory";
-import { loadMore, useImageList } from "./imageStore";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { loadClasses, type Project, type Status } from "./api";
+import { imageUrl, rememberReturn, STATUSES, statusOf } from "./gridMemory";
+import { loadMore, retry, useImageList } from "./imageStore";
 import { HomeRail, Shell } from "./Shell";
-import { Link } from "./route";
+import { Link, useRoute } from "./route";
 import { Thumb } from "./Thumb";
 
 const MIN_TILE = 160;
@@ -21,10 +21,10 @@ function ImageIcon() {
   );
 }
 
-type BodyProps = { projectId: string; total: number; colors: Map<string, string> | null };
+type BodyProps = { projectId: string; status: Status | null; total: number; colors: Map<string, string> | null };
 
-function GridBody({ projectId, total, colors }: BodyProps) {
-  const list = useImageList(projectId, null);
+function GridBody({ projectId, status, total, colors }: BodyProps) {
+  const list = useImageList(projectId, status);
   const scroller = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -56,17 +56,26 @@ function GridBody({ projectId, total, colors }: BodyProps) {
 
   useEffect(() => {
     if (width === 0 || list.failed || list.done || list.items.length >= needed) return;
-    void loadMore(projectId, null, PAGE);
-  }, [projectId, width, list.failed, list.done, list.items.length, needed]);
+    void loadMore(projectId, status, PAGE);
+  }, [projectId, status, width, list.failed, list.done, list.items.length, needed]);
 
   const frame = useRef(0);
   const onScroll = () => {
+    const box = scroller.current;
+    if (!box) return;
     if (frame.current) return;
     frame.current = requestAnimationFrame(() => {
       frame.current = 0;
-      setScrollTop(scroller.current?.scrollTop ?? 0);
+      setScrollTop(box.scrollTop);
     });
   };
+
+  const onOpen = useCallback(() => rememberReturn(projectId, location.pathname + location.search), [projectId]);
+
+  const firstGap = list.items.length;
+  const gapRow = Math.floor(firstGap / cols);
+  const showError = list.failed && list.items.length < count;
+  const errorTop = Math.max(scrollTop + 8, (firstGap % cols === 0 ? gapRow : gapRow + 1) * rowH);
 
   const rendered: ReactNode[] = [];
   if (width > 0) {
@@ -78,7 +87,7 @@ function GridBody({ projectId, total, colors }: BodyProps) {
         const image = list.items[i];
         tiles.push(
           image ? (
-            <Thumb key={image.id} image={image} href={imageUrl(projectId, image.id)} size={size} colors={colors} />
+            <Thumb key={image.id} image={image} href={imageUrl(projectId, image.id)} size={size} colors={colors} onOpen={onOpen} />
           ) : (
             <span key={`p${i}`} className="tile ghost" aria-hidden="true" />
           ),
@@ -96,25 +105,45 @@ function GridBody({ projectId, total, colors }: BodyProps) {
     <div className="gridscroll" ref={scroller} onScroll={onScroll} role="region" aria-label="Images">
       <div className="gridinner" ref={inner} style={{ height: rows * rowH - (rows > 0 ? GAP : 0) }}>
         {rendered}
+        {showError && (
+          <div className="rowerr" role="alert" style={{ top: errorTop }}>
+            <span>Cannot reach the server. Check that Aquarela is still running.</span>
+            <button type="button" className="btn" onClick={() => void retry(projectId, status, PAGE)}>Retry</button>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-export function Grid({ project }: { project: Project }) {
+type Props = {
+  project: Project;
+  refresh: () => void;
+  panel: ReactNode;
+};
+
+export function Grid({ project, refresh, panel }: Props) {
+  const { search } = useRoute();
+  const status = statusOf(search);
   const [colors, setColors] = useState<Map<string, string> | null>(null);
   const counts = project.image_counts;
-  const all = counts.todo + counts.in_progress + counts.in_review + counts.done;
+  const all = STATUSES.reduce((n, s) => n + counts[s], 0);
 
   useEffect(() => {
+    refresh();
     loadClasses(project.id).then(
       (classes) => setColors(new Map(classes.map((c) => [c.id, c.color]))),
       () => setColors(new Map()),
     );
-  }, [project.id]);
+  }, [project.id, refresh]);
+
+  const total = useMemo(() => (status ? counts[status] : all), [status, counts, all]);
 
   return (
-    <Shell rail={<HomeRail />} crumb={<><Link to="/">Projects</Link><s>/</s><b title={project.name}>{project.name}</b></>}>
+    <Shell
+      rail={<HomeRail />}
+      crumb={<><Link to="/">Projects</Link><s>/</s><b title={project.name}>{project.name}</b></>}
+    >
       <main className="gridpage">
         <h1 className="vh">{project.name}</h1>
         {all === 0 ? (
@@ -125,8 +154,11 @@ export function Grid({ project }: { project: Project }) {
             </div>
           </div>
         ) : (
-          <GridBody projectId={project.id} total={all} colors={colors} />
+          <>
+            <GridBody key={status ?? "all"} projectId={project.id} status={status} total={total} colors={colors} />
+          </>
         )}
+        {panel}
       </main>
     </Shell>
   );

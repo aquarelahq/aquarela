@@ -68,33 +68,11 @@ export async function getProject(projectId: string): Promise<Project | null> {
   }
 }
 
+export const listProjects = () => request<ProjectSummary[]>("/projects");
+
 export async function loadClasses(projectId: string): Promise<LabelClass[]> {
   const classes = await request<ApiClass[]>(`/projects/${projectId}/classes`);
   return classes.map((c) => ({ id: c.id, name: c.name, color: c.color, key: c.key ?? "" }));
-}
-
-export const listProjects = () => request<ProjectSummary[]>("/projects");
-
-export async function loadProject(projectId: string) {
-  let project: Project;
-  try {
-    project = await request<Project>(`/projects/${projectId}`);
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 404) return null;
-    throw e;
-  }
-  const classes = await request<ApiClass[]>(`/projects/${project.id}/classes`);
-  const images: ImageInfo[] = [];
-  let cursor = "";
-  do {
-    const page = await request<{ items: ImageInfo[]; next: string | null }>(
-      `/projects/${project.id}/images?limit=1000${cursor}`,
-    );
-    images.push(...page.items);
-    cursor = page.next ? `&cursor=${encodeURIComponent(page.next)}` : "";
-  } while (cursor);
-  const labelClasses: LabelClass[] = classes.map((c) => ({ id: c.id, name: c.name, color: c.color, key: c.key ?? "" }));
-  return { project, classes: labelClasses, images };
 }
 
 export async function loadBoxes(imageId: string) {
@@ -108,7 +86,7 @@ export async function saveBoxes(imageId: string, version: number, boxes: Box[], 
   const drawn: Shape[] = boxes.map((b) => ({ id: b.id, class_id: b.cls, type: "box", x: b.x, y: b.y, w: b.w, h: b.h }));
   const shapes = [...drawn, ...others];
   const res = await request<{ version: number }>(`/images/${imageId}/annotations`, send("PUT", { version, shapes }));
-  return res.version;
+  return { version: res.version, shapes };
 }
 
 export const setStatus = (imageId: string, status: Status) =>

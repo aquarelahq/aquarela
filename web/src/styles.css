@@ -256,6 +256,9 @@ header .newbtn { display: inline-flex; align-items: center; gap: 6px; }
 
 @media (prefers-reduced-motion: reduce) { .upbar i { transition: none; } }
 
+.crumb a.here { color: var(--text); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.crumb a.here:hover { text-decoration: underline; text-underline-offset: 3px; }
+
 .gridpage { display: flex; flex-direction: column; }
 .gridscroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 24px 24px; position: relative; }
 .gridinner { position: relative; width: 100%; }
@@ -280,4 +283,10 @@ a.tile:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .sdot.in_progress { background: #f2b84b; }
 .sdot.in_review { background: #9b8cff; }
 .sdot.todo { background: #8a8a93; }
+
+.rowerr {
+  position: absolute; left: 0; right: 0; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 12px;
+  padding: 10px 14px; background: rgba(22, 22, 24, 0.97); border: 1px solid var(--line); border-radius: 8px; color: #f0707a;
+}
+.rowerr .btn { color: var(--text); }
 
