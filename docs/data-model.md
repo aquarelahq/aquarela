@@ -78,8 +78,13 @@ CREATE TABLE annotations (
   not unique for them.
 - **Project names are unique in the API, not in the schema.** Old projects may
   share a name, and case folding differs between SQLite and Postgres.
-- **A class in use cannot be deleted** (the API answers `409`), so labels are
-  never lost by accident.
+- **Class names are unique ignoring letter case in the API.** The schema's
+  `UNIQUE (project_id, name)` stays as the exact-case guard, since case
+  folding differs between SQLite and Postgres.
+- **A class in use is deleted only with its labels on request.** A plain
+  delete answers `409`, and `?with_labels=true` removes its shapes from the
+  annotations in the same transaction, so labels are never lost by accident
+  and no shape points to a missing class.
 - **Thumbnails are files, not rows.** They are a cache that can be rebuilt
   from the original, kept in Aquarela's own cache folder per project id, not
   in the user's folders, so the schema does not change.

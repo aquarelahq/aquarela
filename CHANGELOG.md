@@ -12,6 +12,7 @@ All notable changes to Aquarela are listed here. The format follows
 
 ### Added
 
+- Design the API to create and edit classes from the app: a class from a name alone with an assigned color and hotkey, per-class shape counts, and deleting a class with its labels after confirming.
 - Drop images or whole folders on the project page to add them, with a highlighted drop zone in an empty project.
 - Filter the project page by status with counts, keep the filter and the scroll when coming back from the canvas, and add images on the project page by the file picker or by dropping files. The canvas no longer adds images.
 - Open an image from the project page at its own address, so reloading the canvas reopens the same image. The canvas links back to the project page, and Esc returns to the grid.
