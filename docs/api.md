@@ -50,11 +50,58 @@ The list and the detail also add three summary fields:
   or `in_progress`, or `null` when there is none.
 
 - `name` cannot be blank. Leading and trailing spaces are removed.
-- `path` must be an existing folder, or the server answers `422 invalid_path`.
-  It is stored as an absolute path.
+- `path` must be absolute or start with `~`. It is stored resolved: `~`
+  expanded, `.` and `..` removed and symlinks followed. When it is not a folder
+  the core can read, the server answers `422 invalid_path` with a `reason` (see
+  Errors).
+- A folder holds at most one project. When another project already has the
+  same resolved path, the server answers `409 path_taken` with that project's
+  `project_id`. Projects created before this rule that share a path are kept.
 - Creating a project scans the root of the folder, without subfolders, for
   `.jpg`, `.jpeg` and `.png` files. Hidden files and files that cannot be read
   as images are skipped.
+
+## Folders
+
+```
+GET    /api/folders?path=…            List the subfolders of a folder on the core's machine
+```
+
+The browser cannot read local paths, so the web app uses this read-only
+endpoint to let the user pick the folder of a new project. It lists folders
+on the machine that runs the core, which is the container under Docker.
+
+```json
+{
+  "path": "/home/ana/data",
+  "parent": "/home/ana",
+  "image_count": 12,
+  "project_id": null,
+  "folders": [
+    {"name": "cats", "path": "/home/ana/data/cats", "project_id": "01JA…"},
+    {"name": "dogs", "path": "/home/ana/data/dogs", "project_id": null}
+  ],
+  "truncated": false
+}
+```
+
+- Without `path` it lists the home folder of the user running the core. `path`
+  follows the rules of a project path, and the answer carries it resolved.
+- `parent` is the resolved parent folder, or `null` at the root.
+- `folders` holds the subfolders only, never files, sorted by name ignoring
+  case. Names that start with `.` are left out. A symlink to a folder keeps its
+  own `name` and has the resolved `path` of its target.
+- `image_count` is the number of files that creating a project here would
+  scan: `.jpg`, `.jpeg` and `.png` at the root of the folder, not hidden,
+  counted by extension without opening them. Subfolders have no count.
+- `project_id` is the project that already uses that folder, or `null`, so the
+  client can point to it before trying to create a second one.
+- At most 1000 subfolders are returned, the first ones by that order, and
+  `truncated` is `true` when there were more. Deeper ones are reached by
+  passing their `path`.
+- A `path` that is not a readable folder answers `422 invalid_path` with a
+  `reason`, as in `POST /api/projects`.
+- It never writes to the disk or the database.
 
 ## Classes
 
@@ -157,14 +204,39 @@ Errors use the HTTP status code and this body:
 {"error": {"code": "version_conflict", "message": "The annotations changed since you loaded them."}}
 ```
 
-`message` is for people and may change. Clients act on `code`:
+`message` is for people and may change. Clients act on `code`, and some codes
+add fields to the error object:
+
+- `invalid_path` adds `reason`, one of `not_found`, `not_a_folder`,
+  `not_absolute` or `not_readable`.
+- `path_taken` adds `project_id`, the project that already uses the folder.
+
+```json
+{"error": {"code": "invalid_path", "reason": "not_readable", "message": "The folder cannot be read."}}
+```
+
 
 | Status | Code               | When                                                  |
 | ------ | ------------------ | ----------------------------------------------------- |
+| 400    | `invalid_host`     | The `Host` header is not a name of this machine       |
 | 404    | `not_found`        | The project, class, image or file does not exist      |
 | 409    | `name_taken`       | Another class in the project has that name            |
 | 409    | `key_taken`        | Another class in the project uses that key            |
 | 409    | `class_in_use`     | A class that some label uses cannot be deleted        |
 | 409    | `version_conflict` | The annotations changed since the client read them    |
+| 409    | `path_taken`       | Another project already uses that folder              |
 | 422    | `invalid_request`  | The body or a parameter is missing or not valid       |
-| 422    | `invalid_path`     | The project path is not a folder                      |
+| 422    | `invalid_path`     | The path is not a readable folder, see `reason`       |
+
+## Allowed hosts
+
+The core listens on `127.0.0.1` and answers only requests whose `Host` header
+is `localhost`, `127.0.0.1` or `[::1]`, with any port. Any other host gets
+`400 invalid_host`, on every path, the web app included. This stops a page on
+another site from reading the API through DNS rebinding, which matters since
+the API can list local folders. Docker with `-p 8080:8080` keeps working
+because the browser sends `Host: localhost:8080`. Team mode will make the list
+configurable.
+
+The core sends no CORS headers, so a page on another origin cannot send the
+JSON requests that change data.
