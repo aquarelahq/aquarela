@@ -1,6 +1,7 @@
 import os
 
 import pytest
+from PIL import Image
 
 
 def create(client, path, name="P"):
@@ -223,3 +224,14 @@ def test_missing_path_is_invalid_request(client):
     r = client.post("/api/projects", json={"name": "x"})
     assert r.status_code == 422
     assert r.json()["error"]["code"] == "invalid_request"
+
+
+def test_scan_counts_images_in_any_extension_case(client, tmp_path):
+    folder = tmp_path / "shots"
+    folder.mkdir()
+    for name, fmt in (("A.JPG", "JPEG"), ("b.Jpeg", "JPEG"), ("c.PNG", "PNG")):
+        Image.new("RGB", (8, 8), "red").save(folder / name, format=fmt)
+    r = create(client, folder)
+    assert r.status_code == 201
+    detail = client.get(f"/api/projects/{r.json()['id']}").json()
+    assert sum(detail["image_counts"].values()) == 3
