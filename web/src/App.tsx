@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas } from "./canvas/Canvas";
 import type { Box, LabelClass, Tool } from "./canvas/types";
 import { Link } from "./route";
+import { ACCEPT } from "./upload/files";
+import { UploadPanel } from "./upload/UploadPanel";
+import { useUpload } from "./upload/useUpload";
 import { HomeRail, Shell } from "./Shell";
 import { ApiError, fileUrl, loadBoxes, loadProject, saveBoxes, setStatus, type ImageInfo, type OtherShape, type Project, type Status } from "./api";
 
@@ -32,6 +35,14 @@ function ImageIcon() {
   );
 }
 
+function PlusIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
 export function ProjectView({ projectId }: { projectId: string }) {
   const [project, setProject] = useState<Project | null>(null);
   const [classes, setClasses] = useState<LabelClass[]>([]);
@@ -49,7 +60,11 @@ export function ProjectView({ projectId }: { projectId: string }) {
   const others = useRef(new Map<string, OtherShape[]>());
   const queue = useRef<Promise<void>>(Promise.resolve());
   const currentId = useRef<string | undefined>(undefined);
+  const picker = useRef<HTMLInputElement>(null);
   const wanted = useRef(new URLSearchParams(location.search).get("image"));
+
+  const upload = useUpload(projectId, (added) => setItems((all) => [...all, ...added]));
+  const choose = () => picker.current?.click();
 
   const noClasses = classes.length === 0;
   const activeTool: Tool = noClasses ? "select" : tool;
@@ -171,7 +186,17 @@ export function ProjectView({ projectId }: { projectId: string }) {
     <Shell
       panel
       crumb={<><Link to="/">Projects</Link><s>/</s><b title={project?.name}>{project?.name}</b></>}
-      action={<button className="btn primary">Export</button>}
+      action={
+        <div className="actions">
+          {item && (
+            <button type="button" className="btn newbtn" onClick={choose}>
+              <PlusIcon />
+              Add images
+            </button>
+          )}
+          <button className="btn primary">Export</button>
+        </div>
+      }
       rail={
         <>
           <button className={`tool ${activeTool === "select" ? "on" : ""}`} onClick={() => setTool("select")} title="Select (V)">
@@ -196,6 +221,11 @@ export function ProjectView({ projectId }: { projectId: string }) {
             <div className="blank">
               <div className="ic"><ImageIcon /></div>
               <p>This project has no images yet.</p>
+              <button type="button" className="btn primary newbtn" onClick={choose}>
+                <PlusIcon />
+                Add images
+              </button>
+              <p className="faint">JPEG, PNG, WebP or BMP</p>
             </div>
           </div>
         )}
@@ -218,7 +248,21 @@ export function ProjectView({ projectId }: { projectId: string }) {
             }
           />
         )}
+        <UploadPanel view={upload.view} onCancel={upload.cancel} onRetry={upload.retry} onClose={upload.dismiss} />
       </main>
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        accept={ACCEPT}
+        className="vh"
+        tabIndex={-1}
+        aria-label="Choose images"
+        onChange={(e) => {
+          upload.start(Array.from(e.target.files ?? []));
+          e.target.value = "";
+        }}
+      />
 
       <aside>
         <section>
