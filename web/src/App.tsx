@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Canvas } from "./canvas/Canvas";
-import type { Box, LabelClass, Tool } from "./canvas/types";
+import type { Choice } from "./canvas/ClassPicker";
+import type { Box, LabelClass, Pending, Rectangle, Tool } from "./canvas/types";
 import { Link, navigate, replace } from "./route";
 import { gridUrl, imageUrl, rememberLast, returnUrl, STATUS_LABEL, STATUSES, statusOf } from "./gridMemory";
 import { loadMore, patchShapes, patchStatus, useImageList } from "./imageStore";
 import { HomeRail, Shell } from "./Shell";
-import { ApiError, fileUrl, loadBoxes, loadClasses, saveBoxes, setStatus, type OtherShape, type Project, type Status } from "./api";
+import { ApiError, createClass, fileUrl, loadBoxes, loadClasses, saveBoxes, setStatus, type OtherShape, type Project, type Status } from "./api";
 
 type Loaded = { src: string; img: HTMLImageElement | null };
 
@@ -34,14 +35,24 @@ export function ProjectView({ project, imageId, panel }: Props) {
   const [activeClass, setActiveClass] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [classError, setClassError] = useState<string | null>(null);
+  const [newName, setNewName] = useState("");
   const [filter, setFilter] = useState<Status | null>(() => filterOf(projectId));
   const versions = useRef(new Map<string, number>());
   const others = useRef(new Map<string, OtherShape[]>());
   const queue = useRef<Promise<void>>(Promise.resolve());
   const currentId = useRef<string | undefined>(undefined);
 
+  const boxesRef = useRef(boxes);
+  boxesRef.current = boxes;
+  const classesRef = useRef(classes);
+  classesRef.current = classes;
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
+
   const noClasses = classes.length === 0;
-  const activeTool: Tool = noClasses ? "select" : tool;
 
   const list = useImageList(projectId, filter);
   const index = list.items.findIndex((i) => i.id === imageId);
@@ -86,6 +97,7 @@ export function ProjectView({ project, imageId, panel }: Props) {
     if (!item) return;
     setLocalBoxes([]);
     setSelectedId(null);
+    setPending(null);
     applyServer(item.id).catch(() => setUnreachable(true));
   }, [item?.id]);
 
@@ -100,10 +112,80 @@ export function ProjectView({ project, imageId, panel }: Props) {
         patchShapes(projectId, id, saved.shapes);
         setSaveFailed(false);
       } catch (e) {
-        if (e instanceof ApiError && e.status === 409) await applyServer(id);
+        if (e instanceof ApiError && e.status === 409) {
+          await applyServer(id);
+          const fresh = await loadClasses(projectId).catch(() => null);
+          if (fresh) setClasses(fresh);
+        }
         else setSaveFailed(true);
       }
     });
+  };
+
+  const ensureClass = async (name: string): Promise<LabelClass> => {
+    const known = classesRef.current.find((c) => c.name.toLowerCase() === name.toLowerCase());
+    if (known) return known;
+    try {
+      const created = await createClass(projectId, name);
+      setClasses((all) => [...all, created]);
+      return created;
+    } catch (e) {
+      if (!(e instanceof ApiError && e.code === "name_taken")) throw e;
+      const fresh = await loadClasses(projectId);
+      setClasses(fresh);
+      const found = fresh.find((c) => c.name.toLowerCase() === name.toLowerCase());
+      if (!found) throw e;
+      return found;
+    }
+  };
+
+  const onDraw = (rect: Rectangle) => {
+    setSelectedId(null);
+    setPending({ id: "b" + Math.random().toString(36).slice(2, 9), ...rect });
+  };
+
+  const onChoose = async (targetId: string, choice: Choice) => {
+    setPicking(true);
+    setClassError(null);
+    try {
+      const cls = choice.kind === "existing" ? choice.id : (await ensureClass(choice.name)).id;
+      const draw = pendingRef.current;
+      if (draw && draw.id === targetId) {
+        setPending(null);
+        setBoxes([...boxesRef.current, { id: draw.id, cls, x: draw.x, y: draw.y, w: draw.w, h: draw.h }]);
+      } else if (boxesRef.current.some((b) => b.id === targetId && b.cls !== cls)) {
+        setBoxes(boxesRef.current.map((b) => (b.id === targetId ? { ...b, cls } : b)));
+      }
+      setActiveClass(cls);
+      setSelectedId(null);
+    } catch {
+      setClassError("Could not save the class. Check that Aquarela is still running and try again.");
+    } finally {
+      setPicking(false);
+    }
+  };
+
+  const onCancelPick = () => {
+    setClassError(null);
+    if (pendingRef.current) setPending(null);
+    else setSelectedId(null);
+  };
+
+  const addFirstClass = async (e: FormEvent) => {
+    e.preventDefault();
+    const name = newName.trim();
+    if (!name || picking) return;
+    setPicking(true);
+    setClassError(null);
+    try {
+      const created = await ensureClass(name);
+      setActiveClass(created.id);
+      setNewName("");
+    } catch {
+      setClassError("Could not save the class. Check that Aquarela is still running and try again.");
+    } finally {
+      setPicking(false);
+    }
   };
 
   const changeStatus = (status: Status) => {
@@ -123,11 +205,11 @@ export function ProjectView({ project, imageId, panel }: Props) {
       if (document.activeElement instanceof HTMLInputElement) return;
       const k = e.key.toLowerCase();
       if (k === "v") setTool("select");
-      if (k === "b" && !noClasses) setTool("box");
+      if (k === "b") setTool("box");
       const cls = classes.find((c) => c.key === e.key);
       if (cls) {
         setActiveClass(cls.id);
-        if (selectedId) setBoxes(boxes.map((b) => (b.id === selectedId ? { ...b, cls: cls.id } : b)));
+        if (selectedId && !pendingRef.current) setBoxes(boxes.map((b) => (b.id === selectedId ? { ...b, cls: cls.id } : b)));
       }
       if ((e.key === "Delete" || e.key === "Backspace") && selectedId) {
         setBoxes(boxes.filter((b) => b.id !== selectedId));
@@ -183,16 +265,11 @@ export function ProjectView({ project, imageId, panel }: Props) {
       action={<div className="actions"><button className="btn primary">Export</button></div>}
       rail={
         <>
-          <button className={`tool ${activeTool === "select" ? "on" : ""}`} onClick={() => setTool("select")} title="Select (V)">
+          <button className={`tool ${tool === "select" ? "on" : ""}`} onClick={() => setTool("select")} title="Select (V)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M5 3l14 8-6 2-2 6z" /></svg>
             <kbd>V</kbd>
           </button>
-          <button
-            className={`tool ${activeTool === "box" ? "on" : ""}`}
-            onClick={() => !noClasses && setTool("box")}
-            aria-disabled={noClasses}
-            title={noClasses ? "No classes in this project" : "Box (B)"}
-          >
+          <button className={`tool ${tool === "box" ? "on" : ""}`} onClick={() => setTool("box")} title="Box (B)">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="4" y="5" width="16" height="14" rx="1" /></svg>
             <kbd>B</kbd>
           </button>
@@ -215,10 +292,15 @@ export function ProjectView({ project, imageId, panel }: Props) {
             boxes={boxes}
             classes={classes}
             activeClass={activeClass}
-            tool={activeTool}
+            tool={tool}
             selectedId={selectedId}
             onSelect={setSelectedId}
             onChange={setBoxes}
+            pending={pending}
+            picking={picking}
+            onDraw={onDraw}
+            onChoose={onChoose}
+            onCancelPick={onCancelPick}
             below={pager}
           />
         )}
@@ -244,21 +326,30 @@ export function ProjectView({ project, imageId, panel }: Props) {
         )}
         <section>
           <h3>Classes</h3>
-          {noClasses && <p className="empty">No classes yet.</p>}
+          {noClasses && (
+            <>
+              <p className="empty">No classes yet.</p>
+              <form className="newclass" onSubmit={addFirstClass}>
+                <input type="text" aria-label="New class name" placeholder="New class name" autoComplete="off" value={newName} disabled={picking} onChange={(e) => setNewName(e.target.value)} />
+              </form>
+            </>
+          )}
           {classes.map((c) => (
             <div key={c.id} className={`row ${c.id === activeClass ? "on" : ""}`} onClick={() => setActiveClass(c.id)}>
               <span className="dot" style={{ background: c.color }} />
               {c.name}
               <span className="n">{perClass[c.id]}</span>
-              <kbd>{c.key}</kbd>
+              {c.key && <kbd>{c.key}</kbd>}
             </div>
           ))}
+          {classError && <p className="empty error" role="alert">{classError}</p>}
+          <Link to={`/projects/${projectId}/classes`} className="manage">Manage classes</Link>
         </section>
         <section>
           <h3>Labels <span>{boxes.length}</span></h3>
           {saveFailed && <p className="empty error" role="alert">Could not save the labels. Reload the page to see what was saved.</p>}
           {boxes.length === 0 && (
-            <p className="empty">{noClasses ? "This project has no classes yet, so boxes can't be drawn." : "Press B and drag on the image to draw a box."}</p>
+            <p className="empty">Press B and drag on the image to draw a box.</p>
           )}
           {boxes.map((b) => (
             <div key={b.id} className={`row ${b.id === selectedId ? "on" : ""}`} onClick={() => { setTool("select"); setSelectedId(b.id); }}>

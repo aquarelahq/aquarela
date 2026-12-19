@@ -386,3 +386,20 @@ a.tile:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .dialogbody .err { color: #f0707a; }
 .btn.danger { background: #c4343f; border-color: #c4343f; color: #fff; font-weight: 500; }
 .btn.danger:disabled, .btn:disabled { opacity: 0.5; cursor: default; }
+.manage { display: inline-block; margin: 8px 6px 0; color: var(--muted); }
+.manage:hover { color: var(--text); }
+.newclass { padding: 4px 6px; }
+.picker {
+  position: absolute; z-index: 3; width: 240px; background: rgba(22, 22, 24, 0.98); border: 1px solid #3a3a40;
+  border-radius: 8px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5); padding: 4px;
+}
+.picker input {
+  width: 100%; height: 30px; padding: 0 8px; background: var(--bg); color: var(--text); border: 1px solid var(--line);
+  border-radius: 5px; font: 13px Inter, system-ui, sans-serif;
+}
+.picker ul { list-style: none; max-height: 168px; overflow-y: auto; margin-top: 4px; }
+.picker li { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 5px; cursor: pointer; }
+.picker li.on { background: #2a2a2e; }
+.picker li .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker li kbd { color: var(--faint); font: 11px "JetBrains Mono", monospace; border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+.picker .plus { width: 10px; text-align: center; color: var(--muted); }
