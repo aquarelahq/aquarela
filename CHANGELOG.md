@@ -31,6 +31,8 @@ All notable changes to Aquarela are listed here. The format follows
   scanning, `AQUARELA_TRASH_DIR` and name rules on rename.
 - API contract to add images to a project from the app: multipart uploads into
   the project folder, per-file errors and a cross-site origin check.
+- Requests that change data from another site's page answer `403
+  invalid_origin`, so a cross-site form cannot add or change anything.
 - New project button on the home page. It asks only for a name and opens the
   new project, which shows an empty state until it has images.
 - Projects home page that lists every project with its image counts by status
