@@ -12,6 +12,7 @@ All notable changes to Aquarela are listed here. The format follows
 
 ### Added
 
+- Classes can be recolored, given a hotkey, reordered by dragging or from a menu, and deleted from the Classes tab. Deleting a class that labels use says how many labels and images it removes and asks first.
 - A Classes tab on the project page lists the project's classes with their label counts, adds a class by name and renames it in place.
 - Classes get a free palette color and hotkey when created from a name alone, show how many shapes use them, and can be deleted with their labels.
 - Design the API to create and edit classes from the app: a class from a name alone with an assigned color and hotkey, per-class shape counts, and deleting a class with its labels after confirming.
