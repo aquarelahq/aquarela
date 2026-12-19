@@ -17,7 +17,8 @@ Everything is MIT licensed.
 ## Goals
 
 - Label images with boxes, polygons and points, fast, mostly from the keyboard.
-- Run anywhere with one command, with no account and no internet connection.
+- Run anywhere with no account and no internet connection. Everything is done
+  from the app; the command line only starts it.
 - Keep every image and label on infrastructure the user controls.
 - Let several people label the same project at the same time, including offline,
   and merge their work without conflicts.
@@ -42,7 +43,7 @@ Everything is MIT licensed.
 ## How it feels
 
 1. Run one command and open `localhost:8080`.
-2. Create a project, drop a folder of images, define classes.
+2. Create a project by giving it a name, drop images into it, define classes.
 3. Label with the keyboard. `B` draws a box, `P` a polygon, `K` a point, `1` to
    `9` pick the class.
 4. Invite a teammate. You see their cursor and their labels appear live.
@@ -139,7 +140,12 @@ With Docker:
 docker run -p 8080:8080 -v ~/aquarela-data:/data ghcr.io/aquarelahq/aquarela
 ```
 
-Without Docker, run `uvx aquarela <folder>`.
+The image sets `AQUARELA_PROJECTS_DIR=/data/projects`, so projects live in the
+mounted volume.
+
+Without Docker, run `uvx aquarela`. It starts the server and opens the app.
+`--port` picks another port and `--no-browser` skips opening the browser. It
+takes no folder: projects are created in the app.
 
 Larger teams use the Docker Compose file in `deploy/`, which adds Postgres and
 an optional S3 bucket.
@@ -156,7 +162,8 @@ an optional S3 bucket.
 The first release is deliberately small and complete.
 
 - One user, local, no login.
-- Image projects from a local folder.
+- Image projects created in the app, each with its own folder under
+  `~/aquarela` (or `AQUARELA_PROJECTS_DIR`).
 - Boxes, polygons and points, with classes and hotkeys.
 - Export to YOLO and COCO.
 - Docker image and `uvx aquarela`.
