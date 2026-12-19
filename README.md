@@ -7,13 +7,13 @@ Aquarela is an open source data labeling tool. It runs local first, syncs throug
 ## Usage
 
 ```bash
-aquarela ~/photos
+aquarela
 ```
 
-This creates a project for the folder, or reopens it, and opens the labeling
-tool at http://localhost:8080. Use `--port` to pick another port and
-`--no-browser` to skip opening the browser. Data lives in
-`~/.aquarela/aquarela.db`.
+This opens Aquarela at http://localhost:8080, where you create projects and
+add images. Use `--port` to pick another port and `--no-browser` to skip
+opening the browser. Each project's images live in its own folder under
+`~/aquarela`, and the database in `~/.aquarela/aquarela.db`.
 
 Early development. See the [roadmap](ROADMAP.md) for what comes next and
 [CONTRIBUTING.md](CONTRIBUTING.md) to propose ideas or report bugs.

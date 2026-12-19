@@ -9,9 +9,13 @@ CREATE TABLE projects (
   id          TEXT PRIMARY KEY,
   name        TEXT NOT NULL,
   root_path   TEXT NOT NULL,              -- folder that holds the images
+  owns_folder BOOLEAN NOT NULL DEFAULT FALSE, -- Aquarela created root_path
   created_at  INTEGER NOT NULL,
   updated_at  INTEGER NOT NULL
 );
+
+CREATE UNIQUE INDEX projects_owned_folder ON projects (root_path)
+  WHERE owns_folder;
 
 CREATE TABLE classes (
   id          TEXT PRIMARY KEY,
@@ -54,6 +58,20 @@ CREATE TABLE annotations (
   source of truth, so a shapes table would only be a copy to keep in sync.
 - **Images are never copied.** Only their path inside the project folder is
   stored.
+- **Aquarela only deletes folders it created.** `owns_folder` is true for
+  every project created from the app. The migration that adds it leaves every
+  existing project false, since earlier versions only linked folders the user
+  already had, so deleting one of those never touches the user's files.
+  Ownership is stored, not derived from the projects root, because the root can
+  change and an old project may point inside it.
+- **`root_path` is absolute and resolved**, so it stays valid when the projects
+  root changes.
+- **An owned folder belongs to one project.** `projects_owned_folder` makes the
+  path unique among owned projects, so deleting one can never remove another
+  project's images. Old projects that share a folder are kept, so the path is
+  not unique for them.
+- **Project names are unique in the API, not in the schema.** Old projects may
+  share a name, and case folding differs between SQLite and Postgres.
 - **A class in use cannot be deleted** (the API answers `409`), so labels are
   never lost by accident.
 - **`images_page`** lets the image list page by cursor and filter by status

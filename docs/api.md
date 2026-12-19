@@ -18,10 +18,10 @@ GET    /api/health                    Plain text "ok" when the server is running
 
 ```
 GET    /api/projects                  List projects, oldest first, with image counts
-POST   /api/projects                  Create a project from a folder  {name, path}
+POST   /api/projects                  Create a project and its folder  {name}
 GET    /api/projects/{pid}            Project detail with image counts by status
 PATCH  /api/projects/{pid}            Rename  {name}
-DELETE /api/projects/{pid}            Delete the project (the images stay on disk)
+DELETE /api/projects/{pid}            Delete the project, sending its folder to the trash
 ```
 
 A project:
@@ -50,62 +50,38 @@ The list and the detail also add three summary fields:
   or `in_progress`, or `null` when there is none.
 
 - `name` cannot be blank. Leading and trailing spaces are removed.
-- `path` must be absolute or start with `~`. It is stored resolved: `~`
-  expanded, `.` and `..` removed and symlinks followed. When it is not a folder
-  the core can read, the server answers `422 invalid_path` with a `reason` (see
-  Errors).
-  The body is checked first, so a blank name with a bad path answers
-  `422 invalid_request`.
-- A folder holds at most one project. When another project already has the
-  same resolved path, the server answers `409 path_taken` with that project's
-  `project_id`. Projects created before this rule that share a path are kept.
-- Creating a project scans the root of the folder, without subfolders, for
-  `.jpg`, `.jpeg` and `.png` files. Hidden files and files that cannot be read
-  as images are skipped.
+- `name` is unique among projects, ignoring letter case, or the server answers
+  `409 name_taken`. `PATCH` checks it too. Projects that already share a name
+  are kept.
+- The body of `POST` is `{name}` only. Any other field, `path` included, is
+  rejected with `422 invalid_request`. The user never chooses a folder.
+- `path` is read-only. It is the absolute path of the folder that holds the
+  project's images.
 
-## Folders
+### The project folder
 
-```
-GET    /api/folders?path=…            List the subfolders of a folder on the core's machine
-```
+Creating a project also creates its own empty folder inside the projects
+root, `~/aquarela` by default, or the folder in `AQUARELA_PROJECTS_DIR`. The
+root is created when missing. Images are added to the folder from the app.
 
-The browser cannot read local paths, so the web app uses this read-only
-endpoint to let the user pick the folder of a new project. It lists folders
-on the machine that runs the core, which is the container under Docker.
-
-```json
-{
-  "path": "/home/ana/data",
-  "parent": "/home/ana",
-  "image_count": 12,
-  "project_id": null,
-  "folders": [
-    {"name": "cats", "path": "/home/ana/data/cats", "project_id": "01JA…"},
-    {"name": "dogs", "path": "/home/ana/data/dogs", "project_id": null}
-  ],
-  "truncated": false
-}
-```
-
-- Without `path`, or with an empty one, it lists the home folder of the user
-  running the core, with the same errors as any other path. `path` follows the
-  rules of a project path, and the answer carries it resolved.
-- `parent` is the resolved parent folder, or `null` at the root.
-- `folders` holds the subfolders only, never files, sorted by name ignoring
-  case. Names that start with `.` are left out. A symlink to a folder keeps its
-  own `name` and has the resolved `path` of its target. A broken symlink is
-  left out.
-- `image_count` is the number of files that creating a project here would
-  scan: `.jpg`, `.jpeg` and `.png` in any letter case at the root of the
-  folder, not hidden, counted by extension without opening them. Subfolders have no count.
-- `project_id` is the project that already uses that folder, or `null`, so the
-  client can point to it before trying to create a second one.
-- At most 1000 subfolders are returned, the first ones by that order, and
-  `truncated` is `true` when there were more. Deeper ones are reached by
-  passing their `path`.
-- A `path` that is not a readable folder answers `422 invalid_path` with a
-  `reason`, as in `POST /api/projects`.
-- It never writes to the disk or the database.
+- The folder is named after the project. Characters that some systems do not
+  allow in file names (`/ \ : * ? " < > |` and control characters) become
+  `-`. Leading dots and spaces and trailing dots and spaces are removed, and
+  the name is cut to 100 characters. When nothing is left, or the result is a
+  name Windows reserves (`CON`, `NUL`, `COM1` and the like), the folder is
+  `project`.
+- Aquarela never reuses a folder that already exists. When the name is taken
+  on disk, by another project or by anything else, it adds ` 2`, ` 3` and so
+  on, as in `Cats 2`.
+- Renaming a project keeps its folder, so `path` never changes.
+- When the folder cannot be created, for example because the root is not
+  writable, the server answers `500 storage_error` and no project is created.
+- `DELETE` removes the project and moves its folder, with every file in it, to
+  the operating system's trash, so it can be restored from there. When the
+  move fails, for example where the system has no trash, the server answers
+  `500 storage_error`, and the project and its folder stay as they were. A
+  project that an earlier version linked to a folder the user already had
+  keeps that folder in place, since Aquarela did not make it.
 
 ## Classes
 
@@ -208,29 +184,18 @@ Errors use the HTTP status code and this body:
 {"error": {"code": "version_conflict", "message": "The annotations changed since you loaded them."}}
 ```
 
-`message` is for people and may change. Clients act on `code`, and some codes
-add fields to the error object:
-
-- `invalid_path` adds `reason`, one of `not_found`, `not_a_folder`,
-  `not_absolute` or `not_readable`.
-- `path_taken` adds `project_id`, the project that already uses the folder.
-
-```json
-{"error": {"code": "invalid_path", "reason": "not_readable", "message": "The folder cannot be read."}}
-```
-
+`message` is for people and may change. Clients act on `code`:
 
 | Status | Code               | When                                                  |
 | ------ | ------------------ | ----------------------------------------------------- |
 | 400    | `invalid_host`     | The `Host` header is not a name of this machine       |
 | 404    | `not_found`        | The project, class, image or file does not exist      |
-| 409    | `name_taken`       | Another class in the project has that name            |
+| 409    | `name_taken`       | Another project, or class in the project, has that name |
 | 409    | `key_taken`        | Another class in the project uses that key            |
 | 409    | `class_in_use`     | A class that some label uses cannot be deleted        |
 | 409    | `version_conflict` | The annotations changed since the client read them    |
-| 409    | `path_taken`       | Another project already uses that folder              |
 | 422    | `invalid_request`  | The body or a parameter is missing or not valid       |
-| 422    | `invalid_path`     | The path is not a readable folder, see `reason`       |
+| 500    | `storage_error`    | The project folder cannot be created or sent to the trash |
 
 ## Allowed hosts
 
@@ -238,8 +203,7 @@ The core listens on `127.0.0.1` and answers only requests whose `Host` header
 is `localhost`, `127.0.0.1` or `[::1]`, with any port and in any letter case.
 Any other host, or a request with no `Host` header, gets `400 invalid_host`, on
 every path, the web app included. This stops a page on
-another site from reading the API through DNS rebinding, which matters since
-the API can list local folders. Docker with `-p 8080:8080` keeps working
+another site from reading or changing local data through DNS rebinding. Docker with `-p 8080:8080` keeps working
 because the browser sends `Host: localhost:8080`. Team mode will make the list
 configurable.
 

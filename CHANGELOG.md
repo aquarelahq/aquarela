@@ -21,6 +21,8 @@ All notable changes to Aquarela are listed here. The format follows
   unreadable folder.
 - `GET /api/folders` lists the subfolders of a local folder, to pick the
   folder of a new project.
+- API contract for projects created by name, each in its own folder under
+  `~/aquarela`, with deletion sending that folder to the trash.
 - Projects home page that lists every project with its image counts by status
   and opens any of them in the canvas.
 - Projects in the API report when they were last edited, a cover image and
