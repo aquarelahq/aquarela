@@ -310,6 +310,7 @@ a.tile:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
   background: none; color: var(--muted); font: inherit; cursor: pointer; border: 1.5px dashed #3a3a40; border-radius: 12px;
 }
 .dropzone:hover { border-color: #5a5a60; color: var(--text); }
+.dropzone.over { border-color: var(--accent); background: rgba(155, 140, 255, 0.07); color: var(--text); }
 .dropzone .lead { font-size: 14px; color: var(--text); }
 .dropzone .faint { color: var(--faint); font-size: 12px; }
 .dropveil {
