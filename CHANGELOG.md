@@ -8,6 +8,7 @@ All notable changes to Aquarela are listed here. The format follows
 
 ### Added
 
+- A project page between the home and the canvas, with a grid of image thumbnails that shows each image's status and boxes and stays fast with thousands of images.
 - Add images to a project from the app with a file picker, sent in batches with progress and a summary of the files that were not added.
 - Design doc.
 - Web app with the image canvas. It supports pan, zoom, boxes, classes and
