@@ -2,10 +2,10 @@
 
 from pathlib import Path
 
-from aquarela.domain.errors import InvalidPath, NotFound
+from aquarela.domain.errors import NotFound, PathTaken
 from aquarela.domain.model import Image, ImageStats, Project, ProjectSummary
 from aquarela.domain.ports import UnitOfWork
-from aquarela.folders import scan
+from aquarela.folders import resolve_folder, scan
 from aquarela.ids import new_id, now_ms
 
 
@@ -41,11 +41,19 @@ def _summary(project: Project, stats: ImageStats) -> ProjectSummary:
 
 
 def create_project(uow: UnitOfWork, name: str, path: str) -> Project:
-    """Create a project for the folder at `path` with the images found in it."""
-    root = Path(path).expanduser()
-    if not root.is_dir():
-        raise InvalidPath("The path is not a folder.")
-    return _create(uow, name, root.resolve())
+    """Create a project for the folder at `path` with the images found in it.
+
+    A folder holds at most one project, compared by resolved path.
+    """
+    root = resolve_folder(path)
+    with uow:
+        try:
+            taken = uow.projects.get_by_path(str(root))
+        except NotFound:
+            pass
+        else:
+            raise PathTaken(taken.id)
+    return _create(uow, name, root)
 
 
 def open_folder(uow: UnitOfWork, root: Path) -> Project:
