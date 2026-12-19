@@ -43,12 +43,19 @@ function useDroppedFiles(onFiles: (files: File[]) => void) {
       setDragging(true);
     };
     const over = (e: DragEvent) => {
-      if (hasFiles(e.dataTransfer)) e.preventDefault();
+      if (!hasFiles(e.dataTransfer) || !e.dataTransfer) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      setDragging(true);
     };
     const leave = (e: DragEvent) => {
       if (!hasFiles(e.dataTransfer)) return;
       depth = Math.max(0, depth - 1);
       if (depth === 0) setDragging(false);
+    };
+    const reset = () => {
+      depth = 0;
+      setDragging(false);
     };
     const drop = (e: DragEvent) => {
       if (!hasFiles(e.dataTransfer) || !e.dataTransfer) return;
@@ -61,11 +68,13 @@ function useDroppedFiles(onFiles: (files: File[]) => void) {
     window.addEventListener("dragover", over);
     window.addEventListener("dragleave", leave);
     window.addEventListener("drop", drop);
+    window.addEventListener("dragend", reset);
     return () => {
       window.removeEventListener("dragenter", enter);
       window.removeEventListener("dragover", over);
       window.removeEventListener("dragleave", leave);
       window.removeEventListener("drop", drop);
+      window.removeEventListener("dragend", reset);
     };
   }, [onFiles]);
   return dragging;
@@ -263,9 +272,9 @@ export function Grid({ project, refresh, onFiles, panel }: Props) {
         <h1 className="vh">{project.name}</h1>
         {all === 0 ? (
           <div className="emptywrap">
-            <button type="button" className="dropzone" onClick={choose}>
+            <button type="button" className={`dropzone${dragging ? " over" : ""}`} onClick={choose}>
               <span className="ic"><ImageIcon /></span>
-              <span className="lead">Drop images here or click to add them</span>
+              <span className="lead">Drop images or a folder here, or click to add them</span>
               <span className="faint">JPEG, PNG, WebP or BMP</span>
             </button>
           </div>
@@ -298,7 +307,7 @@ export function Grid({ project, refresh, onFiles, panel }: Props) {
           e.target.value = "";
         }}
       />
-      {dragging && (
+      {dragging && all > 0 && (
         <div className="dropveil" aria-hidden="true">
           <p>Drop images to add them to {project.name}</p>
         </div>

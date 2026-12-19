@@ -8,6 +8,7 @@ All notable changes to Aquarela are listed here. The format follows
 
 ### Added
 
+- Drop images or whole folders on the project page to add them, with a highlighted drop zone in an empty project.
 - Filter the project page by status with counts, keep the filter and the scroll when coming back from the canvas, and add images on the project page by the file picker or by dropping files. The canvas no longer adds images.
 - Open an image from the project page at its own address, so reloading the canvas reopens the same image. The canvas links back to the project page, and Esc returns to the grid.
 - A project page between the home and the canvas, with a grid of image thumbnails that shows each image's status and boxes and stays fast with thousands of images.
@@ -108,6 +109,8 @@ All notable changes to Aquarela are listed here. The format follows
 
 ### Added
 
+- Drop images or whole folders on the project page to add them, with a highlighted drop zone in an empty project.
+
 - Add images to a project from the app with a file picker, sent in batches with progress and a summary of the files that were not added.
 
 - Release workflow that publishes to PyPI, npm and crates.io with Trusted
@@ -116,6 +119,8 @@ All notable changes to Aquarela are listed here. The format follows
 ## [0.0.1] - 2026-10-24
 
 ### Added
+
+- Drop images or whole folders on the project page to add them, with a highlighted drop zone in an empty project.
 
 - Add images to a project from the app with a file picker, sent in batches with progress and a summary of the files that were not added.
 
