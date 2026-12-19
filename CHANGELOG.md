@@ -23,6 +23,8 @@ All notable changes to Aquarela are listed here. The format follows
   folder of a new project.
 - API contract for projects created by name, each in its own folder under
   `~/aquarela`, with deletion sending that folder to the trash.
+- API contract details for managed projects: folder naming steps, no folder
+  scanning, `AQUARELA_TRASH_DIR` and name rules on rename.
 - Projects home page that lists every project with its image counts by status
   and opens any of them in the canvas.
 - Projects in the API report when they were last edited, a cover image and
