@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from starlette.exceptions import HTTPException
 
 from aquarela import errors
-from aquarela.api import annotations, classes, images, projects
+from aquarela.api import annotations, classes, folders, images, projects
 from aquarela.db.engine import database_url, make_engine, migrate
 from aquarela.hosts import AllowedHosts
 
@@ -31,6 +31,7 @@ app.include_router(projects.router)
 app.include_router(classes.router)
 app.include_router(images.router)
 app.include_router(annotations.router)
+app.include_router(folders.router)
 
 
 @app.get("/api/health", response_class=PlainTextResponse)
