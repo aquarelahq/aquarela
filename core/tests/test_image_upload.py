@@ -265,7 +265,6 @@ def test_the_size_limit_is_inclusive_and_checked_first(client, project):
         (".", png()),
         ("", png()),
         (".png", png()),
-        ("photo.png.", png()),
     ],
 )
 def test_unsupported_files(client, project, name, data):
@@ -300,6 +299,7 @@ def test_a_header_over_the_pixel_limit_is_rejected(client, project):
         ("  a.png  ", "a.png"),
         ("..a.png..", "a.png"),
         ("scan.tar.jpg", "scan.tar.jpg"),
+        ("photo.png.", "photo.png"),
         ("e\u0301.png", "\u00e9.png"),
         ("x" * 150 + ".png", "x" * 100 + ".png"),
         ("x" * 99 + ". y.png", "x" * 99 + ".png"),
@@ -310,7 +310,8 @@ def test_a_header_over_the_pixel_limit_is_rejected(client, project):
     ],
 )
 def test_names_are_cleaned(client, project, sent, stored):
-    body = add(client, project, [(sent, png())])
+    data = encode("JPEG") if stored.endswith(".jpg") else png()
+    body = add(client, project, [(sent, data)])
     assert body["failed"] == []
     assert body["added"][0]["name"] == stored
     assert names(project) == [stored]
