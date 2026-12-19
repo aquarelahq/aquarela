@@ -1,38 +1,16 @@
 import threading
-from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
-from PIL import Image
 
 from aquarela import cli
-from aquarela.app import app
 
 STATUSES = {"todo", "in_progress", "in_review", "done"}
 
 
-@pytest.fixture
-def database(tmp_path, monkeypatch):
-    monkeypatch.setenv("AQUARELA_DATABASE_URL", f"sqlite:///{tmp_path / 'home.db'}")
-
-
-@pytest.fixture
-def client(database):
-    with TestClient(app, base_url="http://localhost") as c:
-        yield c
-
-
-def make_folder(root, name, images):
-    folder = root / name
-    folder.mkdir()
-    for i in range(images):
-        Image.new("RGB", (8, 6), "red").save(folder / f"{i}.png")
-    return folder
-
-
-def create(client, name, folder):
-    r = client.post("/api/projects", json={"name": name, "path": str(folder)})
+def create(client, add_images, name, images):
+    r = client.post("/api/projects", json={"name": name})
     assert r.status_code == 201
+    add_images(r.json(), [(8, 6)] * images)
     return r.json()
 
 
@@ -46,10 +24,10 @@ def test_list_is_empty_without_projects(client):
     assert listed(client) == []
 
 
-def test_list_carries_counts_with_every_status(client, tmp_path):
-    create(client, "Cats", make_folder(tmp_path, "cats", 3))
-    create(client, "Dogs", make_folder(tmp_path, "dogs", 2))
-    create(client, "Empty", make_folder(tmp_path, "empty", 0))
+def test_list_carries_counts_with_every_status(client, add_images):
+    create(client, add_images, "Cats", 3)
+    create(client, add_images, "Dogs", 2)
+    create(client, add_images, "Empty", 0)
     items = listed(client)
     assert [p["name"] for p in items] == ["Cats", "Dogs", "Empty"]
     assert [p["image_counts"] for p in items] == [
@@ -60,9 +38,9 @@ def test_list_carries_counts_with_every_status(client, tmp_path):
     assert all(set(p["image_counts"]) == STATUSES for p in items)
 
 
-def test_list_counts_follow_status_changes(client, tmp_path):
-    cats = create(client, "Cats", make_folder(tmp_path, "cats", 4))
-    dogs = create(client, "Dogs", make_folder(tmp_path, "dogs", 2))
+def test_list_counts_follow_status_changes(client, add_images):
+    cats = create(client, add_images, "Cats", 4)
+    dogs = create(client, add_images, "Dogs", 2)
     images = client.get(f"/api/projects/{cats['id']}/images").json()["items"]
     for image, status in zip(images, ["done", "done", "in_review"]):
         r = client.patch(f"/api/images/{image['id']}", json={"status": status})
@@ -77,33 +55,32 @@ def test_list_counts_follow_status_changes(client, tmp_path):
     assert by_id[dogs["id"]]["todo"] == 2
 
 
-def test_list_counts_match_the_detail(client, tmp_path):
-    cats = create(client, "Cats", make_folder(tmp_path, "cats", 3))
+def test_list_counts_match_the_detail(client, add_images):
+    cats = create(client, add_images, "Cats", 3)
     first = client.get(f"/api/projects/{cats['id']}/images").json()["items"][0]
     client.patch(f"/api/images/{first['id']}", json={"status": "in_progress"})
     detail = client.get(f"/api/projects/{cats['id']}").json()
     assert listed(client)[0] == detail
 
 
-def test_list_keeps_project_fields(client, tmp_path):
-    folder = make_folder(tmp_path, "cats", 1)
-    created = create(client, "Cats", folder)
+def test_list_keeps_project_fields(client, add_images):
+    created = create(client, add_images, "Cats", 1)
     item = listed(client)[0]
     assert item["id"] == created["id"]
     assert item["name"] == "Cats"
-    assert Path(item["path"]) == folder
+    assert item["path"] == created["path"]
     assert {"created_at", "updated_at"} <= set(item)
 
 
-def test_list_drops_deleted_project(client, tmp_path):
-    cats = create(client, "Cats", make_folder(tmp_path, "cats", 1))
-    create(client, "Dogs", make_folder(tmp_path, "dogs", 1))
+def test_list_drops_deleted_project(client, add_images):
+    cats = create(client, add_images, "Cats", 1)
+    create(client, add_images, "Dogs", 1)
     assert client.delete(f"/api/projects/{cats['id']}").status_code == 204
     assert [p["name"] for p in listed(client)] == ["Dogs"]
 
 
 @pytest.fixture
-def opened(database, monkeypatch):
+def opened(client, monkeypatch):
     urls = []
 
     class Immediate:

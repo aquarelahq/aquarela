@@ -1,7 +1,6 @@
 """Acceptance tests for the Annotations API, derived from docs/api.md."""
 
 import pytest
-from PIL import Image
 
 W, H = 100, 50
 MISSING = "01JZZZZZZZZZZZZZZZZZZZZZZZ"
@@ -16,20 +15,18 @@ def make_class(client, pid, name="cat", key="1"):
     return r.json()["id"]
 
 
-def make_project(client, tmp_path, name):
-    folder = tmp_path / name
-    folder.mkdir()
-    Image.new("RGB", (W, H), "red").save(folder / "a.png")
-    r = client.post("/api/projects", json={"name": name, "path": str(folder)})
+def make_project(client, add_images, name):
+    r = client.post("/api/projects", json={"name": name})
     assert r.status_code == 201
     pid = r.json()["id"]
+    add_images(r.json(), [(W, H)])
     images = client.get(f"/api/projects/{pid}/images").json()["items"]
     return pid, images[0]["id"]
 
 
 @pytest.fixture
-def setup(client, tmp_path):
-    pid, iid = make_project(client, tmp_path, "main")
+def setup(client, add_images):
+    pid, iid = make_project(client, add_images, "main")
     cid = make_class(client, pid)
     return {"pid": pid, "iid": iid, "cid": cid, "url": f"/api/images/{iid}/annotations"}
 
@@ -126,8 +123,8 @@ def test_put_with_empty_shapes_on_a_fresh_image_is_accepted(client, setup):
     assert_untouched(client, setup, 1, [])
 
 
-def test_annotations_of_one_image_do_not_leak_into_another(client, setup, tmp_path):
-    _, iid2 = make_project(client, tmp_path, "other")
+def test_annotations_of_one_image_do_not_leak_into_another(client, setup, add_images):
+    _, iid2 = make_project(client, add_images, "other")
     save(client, setup, [box(setup["cid"])])
     r = client.get(f"/api/images/{iid2}/annotations")
     assert r.json() == {"version": 0, "shapes": []}
@@ -246,8 +243,8 @@ def test_put_with_unknown_class_id_returns_422(client, setup):
     assert_untouched(client, setup, 0, [])
 
 
-def test_put_with_class_of_another_project_returns_422(client, setup, tmp_path):
-    pid2, _ = make_project(client, tmp_path, "other")
+def test_put_with_class_of_another_project_returns_422(client, setup, add_images):
+    pid2, _ = make_project(client, add_images, "other")
     foreign = make_class(client, pid2, name="dog", key="2")
     r = client.put(setup["url"], json={"version": 0, "shapes": [box(foreign)]})
     assert_error(r, 422, "invalid_request")

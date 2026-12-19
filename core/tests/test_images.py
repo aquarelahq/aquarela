@@ -1,23 +1,18 @@
 """Acceptance tests for the Images API, derived from docs/api.md."""
 
+from pathlib import Path
+
 import pytest
-from PIL import Image
 
 STATUSES = ["todo", "in_progress", "in_review", "done"]
 
 
-def make_folder(tmp_path, n=5):
-    folder = tmp_path / "pics"
-    folder.mkdir()
-    for i in range(n):
-        Image.new("RGB", (10 + i, 7 + i), "red").save(folder / f"img{i}.png")
-    return folder
-
-
-def create_project(client, folder):
-    r = client.post("/api/projects", json={"name": "P", "path": str(folder)})
+def create_project(client, add_images, n=5):
+    r = client.post("/api/projects", json={"name": "P"})
     assert r.status_code == 201
-    return r.json()["id"]
+    project = r.json()
+    add_images(project, [(10 + i, 7 + i) for i in range(n)])
+    return project
 
 
 def list_all(client, pid, limit, status=None):
@@ -41,8 +36,8 @@ def list_all(client, pid, limit, status=None):
 
 
 @pytest.fixture
-def pid(client, tmp_path):
-    return create_project(client, make_folder(tmp_path))
+def pid(client, add_images):
+    return create_project(client, add_images)["id"]
 
 
 def test_lists_folder_images_with_size_and_todo_status(client, pid):
@@ -56,24 +51,8 @@ def test_lists_folder_images_with_size_and_todo_status(client, pid):
         assert set(it) == {"id", "name", "width", "height", "status"}
 
 
-def test_scan_keeps_jpg_jpeg_png_at_root_only(client, tmp_path):
-    folder = tmp_path / "mixed"
-    (folder / "sub").mkdir(parents=True)
-    Image.new("RGB", (4, 4)).save(folder / "a.jpg")
-    Image.new("RGB", (4, 4)).save(folder / "b.JPEG", format="JPEG")
-    Image.new("RGB", (4, 4)).save(folder / "c.png")
-    Image.new("RGB", (4, 4)).save(folder / "d.webp")
-    Image.new("RGB", (4, 4)).save(folder / ".hidden.png")
-    Image.new("RGB", (4, 4)).save(folder / "sub" / "e.png")
-    (folder / "broken.png").write_bytes(b"not an image")
-    items, _ = list_all(client, create_project(client, folder), 100)
-    assert sorted(i["name"] for i in items) == ["a.jpg", "b.JPEG", "c.png"]
-
-
-def test_empty_folder_returns_empty_list(client, tmp_path):
-    folder = tmp_path / "empty"
-    folder.mkdir()
-    pid = create_project(client, folder)
+def test_project_without_images_returns_empty_list(client, project):
+    pid = project["id"]
     r = client.get(f"/api/projects/{pid}/images")
     assert r.status_code == 200 and r.json() == {"items": [], "next": None}
 
@@ -107,11 +86,15 @@ def test_unknown_project_is_404(client):
     assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
 
 
-def test_each_file_downloads_unchanged(client, pid, tmp_path):
+def folder_of(client, pid):
+    return Path(client.get(f"/api/projects/{pid}").json()["path"])
+
+
+def test_each_file_downloads_unchanged(client, pid):
     for it in list_all(client, pid, 2)[0]:
         r = client.get(f"/api/images/{it['id']}/file")
         assert r.status_code == 200
-        assert r.content == (tmp_path / "pics" / it["name"]).read_bytes()
+        assert r.content == (folder_of(client, pid) / it["name"]).read_bytes()
 
 
 def test_file_of_unknown_image_is_404(client):
@@ -119,9 +102,9 @@ def test_file_of_unknown_image_is_404(client):
     assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
 
 
-def test_file_removed_from_disk_is_404(client, pid, tmp_path):
+def test_file_removed_from_disk_is_404(client, pid):
     it = list_all(client, pid, 100)[0][0]
-    (tmp_path / "pics" / it["name"]).unlink()
+    (folder_of(client, pid) / it["name"]).unlink()
     r = client.get(f"/api/images/{it['id']}/file")
     assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
 

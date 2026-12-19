@@ -2,16 +2,15 @@
 
 import pytest
 from fakes import FakeUnitOfWork
-from PIL import Image as Picture
 
 from aquarela.domain.errors import (
     ClassInUse,
     InvalidInput,
-    InvalidPath,
     NameTaken,
     NotFound,
     VersionConflict,
 )
+from aquarela.domain.model import Image
 from aquarela.services import annotations, classes, images, projects
 
 
@@ -21,18 +20,25 @@ def uow():
 
 
 @pytest.fixture
-def pid(uow, tmp_path):
-    for name in ("a.png", "b.png"):
-        Picture.new("RGB", (10, 5)).save(tmp_path / name)
-    return projects.create_project(uow, "Cats", str(tmp_path)).id
+def pid(uow, tmp_path, monkeypatch):
+    monkeypatch.setenv("AQUARELA_PROJECTS_DIR", str(tmp_path / "projects"))
+    project = projects.create_project(uow, "Cats")
+    with uow:
+        for i, name in enumerate(("a.png", "b.png")):
+            uow.images.add(Image(f"i{i}", project.id, name, 10, 5, "todo", 1, 1))
+        uow.commit()
+    return project.id
 
 
-def test_create_project_scans_the_folder(uow, pid, tmp_path):
+def test_create_project_makes_its_folder_and_keeps_names_unique(uow, pid, tmp_path):
     page = images.list_images(uow, pid, None, None, 10)
     assert sorted(i.name for i in page.items) == ["a.png", "b.png"]
     assert projects.project_detail(uow, pid)[1]["todo"] == 2
-    with pytest.raises(InvalidPath):
-        projects.create_project(uow, "x", str(tmp_path / "a.png"))
+    assert projects.get_project(uow, pid).owns_folder
+    assert (tmp_path / "projects" / "Cats").is_dir()
+    with pytest.raises(NameTaken):
+        projects.create_project(uow, "CATS")
+    assert sorted(p.name for p in (tmp_path / "projects").iterdir()) == ["Cats"]
 
 
 def test_classes_are_added_moved_and_kept_unique(uow, pid):

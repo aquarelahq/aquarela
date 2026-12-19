@@ -1,52 +1,57 @@
+"""The folders Aquarela creates for its projects, under the projects root."""
+
 import os
+import re
 from pathlib import Path
 
-from PIL import Image
+from aquarela.domain.errors import StorageError
 
-from aquarela.domain.errors import InvalidPath
-
-EXTENSIONS = {".jpg", ".jpeg", ".png"}
-
-
-def scan(root: Path) -> list[tuple[str, int, int]]:
-    """Find images at the root of `root`: (file name, width, height), sorted.
-
-    Subfolders, hidden files and files Pillow cannot read are skipped.
-    """
-    found = []
-    for entry in root.iterdir():
-        if entry.name.startswith(".") or not entry.is_file():
-            continue
-        if entry.suffix.lower() not in EXTENSIONS:
-            continue
-        try:
-            with Image.open(entry) as img:
-                width, height = img.size
-        except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
-            continue
-        found.append((entry.name, width, height))
-    return sorted(found)
+MAX_LENGTH = 100
+UNSAFE = re.compile(r'[/\\:*?"<>|\x00-\x1f\x7f]')
+RESERVED = {"con", "prn", "aux", "nul"} | {
+    f"{kind}{n}" for kind in ("com", "lpt") for n in range(1, 10)
+}
 
 
-def resolve_folder(path: str) -> Path:
-    """The absolute, resolved folder at `path`, which may start with `~`.
+def projects_root() -> Path:
+    """`AQUARELA_PROJECTS_DIR`, or `~/aquarela`, as an absolute path."""
+    return Path(os.environ.get("AQUARELA_PROJECTS_DIR") or "~/aquarela").expanduser()
 
-    Raises `InvalidPath` with a reason when it is not a folder the core can read.
+
+def folder_name(name: str) -> str:
+    """A folder name that is safe on every system, following `docs/api.md`."""
+    safe = UNSAFE.sub("-", name).strip(". ")
+    safe = safe[:MAX_LENGTH].strip(". ")
+    if not safe or safe.split(".", 1)[0].rstrip(" ").lower() in RESERVED:
+        return "project"
+    return safe
+
+
+def create_folder(name: str) -> Path:
+    """Create a new, empty folder for a project named `name` and return it.
+
+    An existing file or folder is never reused: ` 2`, ` 3`… are added instead.
     """
     try:
-        expanded = Path(path).expanduser()
-    except RuntimeError:
-        raise InvalidPath("not_found", "The home folder is not known.") from None
-    if not expanded.is_absolute():
-        raise InvalidPath("not_absolute", "Use a full path, starting with / or ~.")
-    root = expanded.resolve()
-    if not root.exists():
-        raise InvalidPath("not_found", "The folder does not exist.")
-    if not root.is_dir():
-        raise InvalidPath("not_a_folder", "The path is not a folder.")
+        root = projects_root()
+        root.mkdir(parents=True, exist_ok=True)
+        root = root.resolve()
+        base = folder_name(name)
+        for n in range(1, 10_000):
+            folder = root / (base if n == 1 else f"{base} {n}")
+            try:
+                folder.mkdir()
+            except FileExistsError:
+                continue
+            return folder
+    except OSError as exc:
+        raise StorageError("The project folder cannot be created.") from exc
+    raise StorageError("The project folder cannot be created.")
+
+
+def remove_empty_folder(folder: Path) -> None:
+    """Undo `create_folder` when the project could not be saved."""
     try:
-        with os.scandir(root) as entries:
-            next(entries, None)
+        folder.rmdir()
     except OSError:
-        raise InvalidPath("not_readable", "The folder cannot be read.") from None
-    return root
+        pass

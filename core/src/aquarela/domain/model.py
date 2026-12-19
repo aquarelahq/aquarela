@@ -10,13 +10,17 @@ UNLABELED: tuple[str, ...] = ("todo", "in_progress")
 
 @dataclass
 class Project:
-    """A folder of images to label."""
+    """A set of images to label, kept in the folder at `path`.
+
+    `owns_folder` is true when Aquarela created the folder for the project.
+    """
 
     id: str
     name: str
     path: str
     created_at: int
     updated_at: int
+    owns_folder: bool = False
 
 
 @dataclass
