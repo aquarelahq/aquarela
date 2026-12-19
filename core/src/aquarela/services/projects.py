@@ -1,9 +1,11 @@
 """Use cases of projects."""
 
+from pathlib import Path
+
 from aquarela.domain.errors import NameTaken
 from aquarela.domain.model import ImageStats, Project, ProjectSummary
 from aquarela.domain.ports import UnitOfWork
-from aquarela.folders import create_folder, remove_empty_folder
+from aquarela.folders import create_folder, move_to_trash, remove_empty_folder
 from aquarela.ids import new_id, now_ms
 
 
@@ -68,8 +70,15 @@ def rename_project(uow: UnitOfWork, pid: str, name: str) -> Project:
 
 
 def delete_project(uow: UnitOfWork, pid: str) -> None:
+    """Delete the project, sending its folder to the trash if Aquarela made it.
+
+    The folder moves before the commit, so a failed move deletes nothing.
+    """
     with uow:
+        project = uow.projects.get(pid)
         uow.projects.delete(pid)
+        if project.owns_folder:
+            move_to_trash(Path(project.path))
         uow.commit()
 
 

@@ -23,6 +23,8 @@ All notable changes to Aquarela are listed here. The format follows
   argument are gone, and unknown API paths answer `404 not_found`.
 - Creating a project takes only a name. Aquarela creates its folder under
   `~/aquarela` (`AQUARELA_PROJECTS_DIR`), and project names are unique.
+- Deleting a project sends the folder Aquarela made for it to the system's
+  trash (or `AQUARELA_TRASH_DIR`).
 - API contract for projects created by name, each in its own folder under
   `~/aquarela`, with deletion sending that folder to the trash.
 - API contract details for managed projects: folder naming steps, no folder
