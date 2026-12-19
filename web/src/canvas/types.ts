@@ -21,3 +21,8 @@ export type Tool = "select" | "box";
 
 /** Pan (x, y) in screen pixels and zoom (z) as a scale factor. */
 export type Camera = { x: number; y: number; z: number };
+
+export type Rectangle = { x: number; y: number; w: number; h: number };
+
+/** A box that was just drawn and is waiting for its class. It is not saved yet. */
+export type Pending = Rectangle & { id: string };

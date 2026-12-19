@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type Konva from "konva";
 import { Group, Image as KImage, Layer, Rect, Stage, Transformer } from "react-konva";
 import { fit, zoomAt } from "./camera";
-import type { Box, Camera, LabelClass, Tool } from "./types";
+import { ClassPicker, type Choice } from "./ClassPicker";
+import type { Box, Camera, LabelClass, Pending, Rectangle, Tool } from "./types";
 
 type Props = {
   image: HTMLImageElement;
@@ -13,6 +14,11 @@ type Props = {
   selectedId: string | null;
   onSelect: (id: string | null) => void;
   onChange: (boxes: Box[]) => void;
+  pending: Pending | null;
+  picking: boolean;
+  onDraw: (rect: Rectangle) => void;
+  onChoose: (target: string, choice: Choice) => void;
+  onCancelPick: () => void;
   /** Rendered centered at the bottom edge of the canvas, fixed on screen. */
   below?: ReactNode;
 };
@@ -26,7 +32,7 @@ const isTyping = () => document.activeElement instanceof HTMLInputElement;
  * The labeling canvas. One camera (pan and zoom) moves a single group that
  * holds the image at (0, 0), so every box lives in image pixels.
  */
-export function Canvas({ image, boxes, classes, activeClass, tool, selectedId, onSelect, onChange, below }: Props) {
+export function Canvas({ image, boxes, classes, activeClass, tool, selectedId, onSelect, onChange, pending, picking, onDraw, onChoose, onCancelPick, below }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const groupRef = useRef<Konva.Group>(null);
   const trRef = useRef<Konva.Transformer>(null);
@@ -119,9 +125,7 @@ export function Canvas({ image, boxes, classes, activeClass, tool, selectedId, o
       const w = Math.abs(draft.x1 - draft.x0), h = Math.abs(draft.y1 - draft.y0);
       // Ignore accidental clicks: at least 4 screen pixels each way
       if (w * cam.z > 4 && h * cam.z > 4) {
-        const id = "b" + Math.random().toString(36).slice(2, 9);
-        onChange([...boxes, { id, cls: activeClass, x, y, w, h }]);
-        onSelect(id);
+        onDraw({ x, y, w, h });
       }
     }
     setDraft(null);
@@ -134,6 +138,12 @@ export function Canvas({ image, boxes, classes, activeClass, tool, selectedId, o
   const px = 1 / cam.z;
   const cursor = pan ? "grabbing" : space ? "grab" : tool === "box" ? "crosshair" : "default";
   const grid = 22 * cam.z;
+
+  const target = pending ?? (tool === "select" ? boxes.find((b) => b.id === selectedId) : undefined);
+  const pickerStyle = target && {
+    left: Math.max(8, Math.min(size.w - 248, cam.x + target.x * cam.z)),
+    top: Math.max(8, Math.min(size.h - 232, cam.y + (target.y + target.h) * cam.z + 6)),
+  };
 
   return (
     <div
@@ -182,6 +192,20 @@ export function Canvas({ image, boxes, classes, activeClass, tool, selectedId, o
                 />
               ))}
 
+              {pending && (
+                <Rect
+                  x={pending.x}
+                  y={pending.y}
+                  width={pending.w}
+                  height={pending.h}
+                  stroke={color(activeClass)}
+                  fill={color(activeClass) + "22"}
+                  strokeWidth={2 * px}
+                  dash={[6 * px, 4 * px]}
+                  listening={false}
+                />
+              )}
+
               {draft && (
                 <Rect
                   x={Math.min(draft.x0, draft.x1)}
@@ -199,6 +223,19 @@ export function Canvas({ image, boxes, classes, activeClass, tool, selectedId, o
             </Group>
           </Layer>
         </Stage>
+      )}
+
+      {target && pickerStyle && (
+        <ClassPicker
+          key={target.id}
+          classes={classes}
+          initial={pending ? activeClass : (boxes.find((b) => b.id === target.id)?.cls ?? activeClass)}
+          style={pickerStyle}
+          busy={picking}
+          focus={pending !== null}
+          onChoose={(choice) => onChoose(target.id, choice)}
+          onCancel={onCancelPick}
+        />
       )}
 
       {below && <div className="below">{below}</div>}
