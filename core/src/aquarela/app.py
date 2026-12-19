@@ -10,6 +10,7 @@ from starlette.exceptions import HTTPException
 from aquarela import errors
 from aquarela.api import annotations, classes, images, projects
 from aquarela.db.engine import database_url, make_engine, migrate
+from aquarela.hosts import AllowedHosts
 
 STATIC = Path(__file__).parent / "static"
 
@@ -25,6 +26,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Aquarela", lifespan=lifespan)
 errors.install(app)
+app.add_middleware(AllowedHosts)
 app.include_router(projects.router)
 app.include_router(classes.router)
 app.include_router(images.router)

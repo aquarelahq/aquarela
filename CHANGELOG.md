@@ -15,6 +15,7 @@ All notable changes to Aquarela are listed here. The format follows
 - Roadmap.
 - API contract to browse local folders, refuse a folder that is already a
   project and only answer requests for this machine's host names.
+- The core answers only requests whose `Host` is localhost (`400 invalid_host`).
 - Projects home page that lists every project with its image counts by status
   and opens any of them in the canvas.
 - Projects in the API report when they were last edited, a cover image and

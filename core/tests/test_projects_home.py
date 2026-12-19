@@ -18,7 +18,7 @@ def database(tmp_path, monkeypatch):
 
 @pytest.fixture
 def client(database):
-    with TestClient(app) as c:
+    with TestClient(app, base_url="http://localhost") as c:
         yield c
 
 

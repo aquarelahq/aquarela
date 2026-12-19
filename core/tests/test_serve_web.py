@@ -33,7 +33,7 @@ def run_command(database):
     def run(folder=None):
         if folder is not None:
             open_folder(Path(folder))
-        return TestClient(app)
+        return TestClient(app, base_url="http://localhost")
 
     return run
 

@@ -231,8 +231,9 @@ add fields to the error object:
 ## Allowed hosts
 
 The core listens on `127.0.0.1` and answers only requests whose `Host` header
-is `localhost`, `127.0.0.1` or `[::1]`, with any port. Any other host gets
-`400 invalid_host`, on every path, the web app included. This stops a page on
+is `localhost`, `127.0.0.1` or `[::1]`, with any port and in any letter case.
+Any other host, or a request with no `Host` header, gets `400 invalid_host`, on
+every path, the web app included. This stops a page on
 another site from reading the API through DNS rebinding, which matters since
 the API can list local folders. Docker with `-p 8080:8080` keeps working
 because the browser sends `Host: localhost:8080`. Team mode will make the list
