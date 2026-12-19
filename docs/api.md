@@ -126,10 +126,11 @@ A class:
 ## Images
 
 ```
-GET    /api/projects/{pid}/images?status=todo&cursor=…&limit=100
+GET    /api/projects/{pid}/images?status=todo&cursor=…&limit=100&include=shapes
                                       {items: [{id, name, width, height, status}], next}
 POST   /api/projects/{pid}/images     Add image files  (multipart/form-data, field files)
 GET    /api/images/{iid}/file         The original file
+GET    /api/images/{iid}/thumbnail    A small JPEG of the image, for the grid
 PATCH  /api/images/{iid}              Change status  {status}
 ```
 
@@ -144,6 +145,59 @@ PATCH  /api/images/{iid}              Change status  {status}
   images.
 - `PATCH` answers with the image. `file` answers `404 not_found` when the file
   is no longer on disk.
+- `include` is optional. Its only value is `shapes`, in lowercase, given
+  once. With it, every item also has `shapes`, the image's shapes exactly as
+  `GET /api/images/{iid}/annotations` returns them, in the order they were
+  saved, `[]` when it has none. Items carry no `version`; the canvas reads it
+  from the annotations endpoint. `include` changes nothing else: the same
+  items, order, `status` filter, `limit` and `next`, and a cursor from a
+  request with `include` works without it and the other way around. The
+  project page uses it to draw the boxes of a whole page of thumbnails in one
+  request.
+- An empty `include`, a repeated one, another letter case, a list such as
+  `shapes,status` or any other value answers `422 invalid_request`, as do an
+  invalid `status`, `limit` or `cursor`. They share one code, so their order
+  does not matter. A missing project answers `404 not_found` before any of
+  them.
+
+### Thumbnails
+
+`GET /api/images/{iid}/thumbnail` answers `200` with a JPEG
+(`Content-Type: image/jpeg`) of the whole image, as the browser shows it.
+
+- **Orientation.** It follows `width` and `height`, which already apply EXIF
+  orientation (see [Size and orientation](#size-and-orientation)). A JPEG
+  stored 400 by 200 with orientation 6 has `width` 200 and `height` 400, and
+  its thumbnail is 192 by 384, turned 90 degrees clockwise; orientation 8
+  turns it counterclockwise. A shape at `x * thumbnail width / width` lands
+  on the same spot.
+- **Size.** When the longer of `width` and `height` is over 384, both are
+  multiplied by `384 / longer side` and rounded to the nearest integer, halves
+  up, with a minimum of 1. Otherwise the size stays the same. So 1000 by 500
+  gives 384 by 192, and 10000 by 3 gives 384 by 1. The size is exact.
+- **Colors.** The JPEG is always 8-bit RGB, whatever the original: grayscale,
+  palette, 16-bit and CMYK images are converted. Transparent and partly
+  transparent pixels are blended over white, so a channel `c` with opacity
+  `a` (0 to 1) becomes `c * a + 255 * (1 - a)`. An animated WebP shows its
+  first frame. JPEG is lossy, so tests compare the color of a plain area
+  within 10 per channel.
+- **Errors.** It answers `404 not_found` when the image does not exist or its
+  file is no longer on disk, even if a thumbnail was made before. When the
+  file is there but is not a readable image, it answers `404 not_found` too.
+  Replacing or damaging a file by hand after its thumbnail was made is not
+  covered: the answer may be the old thumbnail or `404`.
+- **Caching.** An image's file never changes, so neither does its thumbnail.
+  The response has `Cache-Control: private, max-age=31536000, immutable`,
+  and the browser asks for each thumbnail once. That header is the only
+  observable part of caching.
+- **Where they are kept.** The core keeps each thumbnail it makes in its own
+  cache, `~/.aquarela/cache/thumbnails/<project id>/`, or under
+  `AQUARELA_CACHE_DIR` when set, never inside a project folder or any other
+  folder of the user. Deleting a project removes its thumbnails; when that
+  fails, the project is still deleted. When the cache cannot be written, the
+  thumbnail is still sent. When and how thumbnails are made, kept and
+  removed is not observable, and tests have no seam into it. Tests set
+  `AQUARELA_CACHE_DIR` only so they never write into the real home folder.
 
 ### Adding images
 
