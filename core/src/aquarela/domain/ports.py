@@ -87,6 +87,12 @@ class AnnotationRepository(Protocol):
     def uses_class(self, class_id: str) -> bool:
         """Whether any saved shape has this class."""
 
+    def with_class(self, class_id: str) -> list[Annotations]:
+        """The saved annotations of every image with a shape of this class."""
+
+    def shape_counts(self, project_id: str) -> dict[str, int]:
+        """How many saved shapes of the project's images use each class id."""
+
     def shapes_of(self, image_ids: list[str]) -> dict[str, list[dict]]:
         """The saved shapes of each image that has some, in one query."""
 

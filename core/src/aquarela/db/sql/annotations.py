@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 
 from sqlalchemy import Connection, bindparam, text
 
@@ -39,15 +40,32 @@ class SqlAnnotationRepository:
         )
 
     def uses_class(self, class_id: str) -> bool:
+        return bool(self.with_class(class_id))
+
+    def with_class(self, class_id: str) -> list[Annotations]:
         """The LIKE narrows the scan to candidates; parsing confirms the match."""
         rows = self._conn.execute(
-            text("SELECT shapes FROM annotations WHERE shapes LIKE :pat"),
+            text(
+                "SELECT image_id, version, shapes FROM annotations "
+                "WHERE shapes LIKE :pat ORDER BY image_id"
+            ),
             {"pat": f"%{class_id}%"},
         )
-        return any(
-            s.get("class_id") == class_id
-            for (shapes,) in rows
-            for s in json.loads(shapes)
+        found = (Annotations(r.image_id, r.version, json.loads(r.shapes)) for r in rows)
+        return [
+            a for a in found if any(s.get("class_id") == class_id for s in a.shapes)
+        ]
+
+    def shape_counts(self, project_id: str) -> dict[str, int]:
+        rows = self._conn.execute(
+            text(
+                "SELECT a.shapes FROM annotations a "
+                "JOIN images i ON i.id = a.image_id WHERE i.project_id = :p"
+            ),
+            {"p": project_id},
+        )
+        return dict(
+            Counter(s.get("class_id") for (shapes,) in rows for s in json.loads(shapes))
         )
 
     def shapes_of(self, image_ids: list[str]) -> dict[str, list[dict]]:

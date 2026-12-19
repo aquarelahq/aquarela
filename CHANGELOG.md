@@ -12,6 +12,7 @@ All notable changes to Aquarela are listed here. The format follows
 
 ### Added
 
+- Classes get a free palette color and hotkey when created from a name alone, show how many shapes use them, and can be deleted with their labels.
 - Design the API to create and edit classes from the app: a class from a name alone with an assigned color and hotkey, per-class shape counts, and deleting a class with its labels after confirming.
 - Drop images or whole folders on the project page to add them, with a highlighted drop zone in an empty project.
 - Filter the project page by status with counts, keep the filter and the scroll when coming back from the canvas, and add images on the project page by the file picker or by dropping files. The canvas no longer adds images.

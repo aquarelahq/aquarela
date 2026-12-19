@@ -4,7 +4,7 @@
 class DomainError(Exception):
     """Base class of every error the domain raises."""
 
-    def details(self) -> dict[str, str]:
+    def details(self) -> dict[str, object]:
         """Fields for clients, added to the error object next to `code`."""
         return {}
 
@@ -35,6 +35,14 @@ class KeyTaken(Conflict):
 
 class ClassInUse(Conflict):
     """Some label uses the class, so it cannot be deleted."""
+
+    def __init__(self, message: str, shapes: int, images: int) -> None:
+        super().__init__(message)
+        self.shapes = shapes
+        self.images = images
+
+    def details(self) -> dict[str, object]:
+        return {"details": {"shapes": self.shapes, "images": self.images}}
 
 
 class VersionConflict(Conflict):
