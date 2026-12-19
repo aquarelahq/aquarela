@@ -1,13 +1,17 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { getProject, type Project } from "./api";
+import { useCallback, useEffect, useState } from "react";
+import { getProject, type ImageInfo, type Project } from "./api";
+import { ProjectView } from "./App";
 import { Grid } from "./Grid";
-import { forgetProject } from "./imageStore";
+import { forgetMemory } from "./gridMemory";
+import { appendImages, forgetProject } from "./imageStore";
 import { HomeRail, Shell } from "./Shell";
 import { Link } from "./route";
+import { UploadPanel } from "./upload/UploadPanel";
+import { useUpload } from "./upload/useUpload";
 
 type State = { kind: "loading" } | { kind: "missing" } | { kind: "error" } | { kind: "ready"; project: Project };
 
-function Notice({ children }: { children: ReactNode }) {
+function Notice({ children }: { children: React.ReactNode }) {
   return (
     <Shell rail={<HomeRail />}>
       <div className="notice">{children}</div>
@@ -15,16 +19,33 @@ function Notice({ children }: { children: ReactNode }) {
   );
 }
 
-export function ProjectScope({ projectId }: { projectId: string }) {
+export function ProjectScope({ projectId, imageId }: { projectId: string; imageId: string | null }) {
   const [state, setState] = useState<State>({ kind: "loading" });
 
-  useEffect(() => {
+  const refresh = useCallback(() => {
     getProject(projectId).then(
       (project) => setState(project ? { kind: "ready", project } : { kind: "missing" }),
-      () => setState({ kind: "error" }),
+      () => setState((s) => (s.kind === "ready" ? s : { kind: "error" })),
     );
-    return () => forgetProject(projectId);
   }, [projectId]);
+
+  useEffect(() => {
+    refresh();
+    return () => {
+      forgetProject(projectId);
+      forgetMemory(projectId);
+    };
+  }, [projectId, refresh]);
+
+  const onAdded = useCallback(
+    (added: ImageInfo[]) => {
+      appendImages(projectId, added);
+      setState((s) => (s.kind === "ready" ? { kind: "ready", project: { ...s.project, image_counts: { ...s.project.image_counts, todo: s.project.image_counts.todo + added.length } } } : s));
+    },
+    [projectId],
+  );
+  const upload = useUpload(projectId, onAdded);
+  const panel = <UploadPanel view={upload.view} onCancel={upload.cancel} onRetry={upload.retry} onClose={upload.dismiss} />;
 
   if (state.kind === "missing") return <Notice><h2>Project not found</h2><Link to="/">Back to projects</Link></Notice>;
   if (state.kind === "error") {
@@ -43,5 +64,6 @@ export function ProjectScope({ projectId }: { projectId: string }) {
       </Notice>
     );
   }
-  return <Grid project={state.project} />;
+  if (imageId) return <ProjectView project={state.project} imageId={imageId} panel={panel} onFiles={upload.start} />;
+  return <Grid project={state.project} refresh={refresh} panel={panel} />;
 }

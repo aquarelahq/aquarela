@@ -9,14 +9,20 @@ export function navigate(to: string) {
   notifyRoute();
 }
 
+export function replace(to: string) {
+  history.replaceState(null, "", to);
+  notifyRoute();
+}
+
 export function useRoute() {
-  const [path, setPath] = useState(location.pathname);
+  const [href, setHref] = useState(location.pathname + location.search);
   useEffect(() => {
-    const onPop = () => setPath(location.pathname);
+    const onPop = () => setHref(location.pathname + location.search);
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
-  return path;
+  const at = href.indexOf("?");
+  return at < 0 ? { path: href, search: "" } : { path: href.slice(0, at), search: href.slice(at) };
 }
 
 type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & { to: string };

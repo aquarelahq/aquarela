@@ -1,19 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ACCEPT } from "./upload/files";
 import { Canvas } from "./canvas/Canvas";
 import type { Box, LabelClass, Tool } from "./canvas/types";
-import { Link } from "./route";
-import { ACCEPT } from "./upload/files";
-import { UploadPanel } from "./upload/UploadPanel";
-import { useUpload } from "./upload/useUpload";
+import { Link, navigate, replace } from "./route";
+import { gridUrl, imageUrl, returnUrl, STATUS_LABEL, STATUSES, statusOf } from "./gridMemory";
+import { loadMore, patchShapes, patchStatus, useImageList } from "./imageStore";
 import { HomeRail, Shell } from "./Shell";
-import { ApiError, fileUrl, loadBoxes, loadProject, saveBoxes, setStatus, type ImageInfo, type OtherShape, type Project, type Status } from "./api";
-
-const STATUS: Record<Status, string> = {
-  todo: "To do",
-  in_progress: "In progress",
-  in_review: "In review",
-  done: "Done",
-};
+import { ApiError, fileUrl, loadBoxes, loadClasses, saveBoxes, setStatus, type OtherShape, type Project, type Status } from "./api";
 
 function useImage(src: string) {
   const [img, setImg] = useState<HTMLImageElement | null>(null);
@@ -25,73 +18,56 @@ function useImage(src: string) {
   return img;
 }
 
-function ImageIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
-      <rect x="3" y="4" width="18" height="16" rx="2" />
-      <circle cx="9" cy="10" r="1.6" />
-      <path d="M4 18l5-5 4 4 3-3 4 4" />
-    </svg>
-  );
-}
+const filterOf = (projectId: string) => statusOf(new URL(returnUrl(projectId), location.origin).search);
 
-function PlusIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-      <path d="M12 5v14M5 12h14" />
-    </svg>
-  );
-}
+type Props = { project: Project; imageId: string; panel: ReactNode; onFiles: (files: File[]) => void };
 
-export function ProjectView({ projectId, imageId }: { projectId: string; imageId: string }) {
-  const [project, setProject] = useState<Project | null>(null);
+export function ProjectView({ project, imageId, panel, onFiles }: Props) {
+  const projectId = project.id;
   const [classes, setClasses] = useState<LabelClass[]>([]);
-  const [items, setItems] = useState<ImageInfo[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [missing, setMissing] = useState(false);
   const [unreachable, setUnreachable] = useState(false);
   const [boxes, setLocalBoxes] = useState<Box[]>([]);
-  const [index, setIndex] = useState(0);
   const [tool, setTool] = useState<Tool>("box");
   const [activeClass, setActiveClass] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [filter, setFilter] = useState<Status | null>(() => filterOf(projectId));
   const versions = useRef(new Map<string, number>());
   const others = useRef(new Map<string, OtherShape[]>());
   const queue = useRef<Promise<void>>(Promise.resolve());
   const currentId = useRef<string | undefined>(undefined);
   const picker = useRef<HTMLInputElement>(null);
-  const wanted = useRef<string | null>(imageId);
-
-  const upload = useUpload(projectId, (added) => setItems((all) => [...all, ...added]));
-  const choose = () => picker.current?.click();
 
   const noClasses = classes.length === 0;
   const activeTool: Tool = noClasses ? "select" : tool;
 
-  const item: ImageInfo | undefined = items[index];
+  const list = useImageList(projectId, filter);
+  const index = list.items.findIndex((i) => i.id === imageId);
+  const item = list.items[index];
+  const absent = index < 0 && list.done && filter === null;
   currentId.current = item?.id;
   const image = useImage(item ? fileUrl(item.id) : "");
 
+  const counts = project.image_counts;
+  const total = filter ? counts[filter] : STATUSES.reduce((n, s) => n + counts[s], 0);
+  const last = list.items.length - 1;
+
   useEffect(() => {
-    setUnreachable(false);
-    loadProject(projectId).then(
-      (data) => {
-        if (!data) setMissing(true);
-        else {
-          setProject(data.project);
-          setClasses(data.classes);
-          setItems(data.images);
-          setActiveClass(data.classes[0]?.id ?? "");
-          const at = data.images.findIndex((i) => i.id === wanted.current);
-          if (at > 0) setIndex(at);
-          wanted.current = null;
-        }
-        setLoaded(true);
+    loadClasses(projectId).then(
+      (loaded) => {
+        setClasses(loaded);
+        setActiveClass(loaded[0]?.id ?? "");
       },
       () => setUnreachable(true),
     );
   }, [projectId]);
+
+  useEffect(() => {
+    if (list.failed) return;
+    const behind = index < 0 ? !list.done : index >= last - 2 && !list.done;
+    if (behind) void loadMore(projectId, filter, 1000);
+    else if (index < 0 && list.done && filter !== null) setFilter(null);
+  }, [projectId, filter, index, last, list.done, list.failed, list.items.length]);
 
   const applyServer = async (id: string) => {
     const server = await loadBoxes(id);
@@ -103,6 +79,7 @@ export function ProjectView({ projectId, imageId }: { projectId: string; imageId
   useEffect(() => {
     if (!item) return;
     setLocalBoxes([]);
+    setSelectedId(null);
     applyServer(item.id).catch(() => setUnreachable(true));
   }, [item?.id]);
 
@@ -112,7 +89,9 @@ export function ProjectView({ projectId, imageId }: { projectId: string; imageId
     setLocalBoxes(next);
     queue.current = queue.current.then(async () => {
       try {
-        versions.current.set(id, await saveBoxes(id, versions.current.get(id) ?? 0, next, others.current.get(id) ?? []));
+        const saved = await saveBoxes(id, versions.current.get(id) ?? 0, next, others.current.get(id) ?? []);
+        versions.current.set(id, saved.version);
+        patchShapes(projectId, id, saved.shapes);
         setSaveFailed(false);
       } catch (e) {
         if (e instanceof ApiError && e.status === 409) await applyServer(id);
@@ -123,14 +102,13 @@ export function ProjectView({ projectId, imageId }: { projectId: string; imageId
 
   const changeStatus = (status: Status) => {
     if (!item) return;
-    setItems((all) => all.map((it, i) => (i === index ? { ...it, status } : it)));
+    patchStatus(projectId, item.id, status);
     setStatus(item.id, status);
   };
 
   const go = (d: number) => {
-    if (items.length === 0) return;
-    setSelectedId(null);
-    setIndex((i) => Math.min(items.length - 1, Math.max(0, i + d)));
+    const next = list.items[index + d];
+    if (next) replace(imageUrl(projectId, next.id));
   };
 
   // Keyboard shortcuts
@@ -149,7 +127,10 @@ export function ProjectView({ projectId, imageId }: { projectId: string; imageId
         setBoxes(boxes.filter((b) => b.id !== selectedId));
         setSelectedId(null);
       }
-      if (e.key === "Escape") setSelectedId(null);
+      if (e.key === "Escape") {
+        if (selectedId) setSelectedId(null);
+        else navigate(returnUrl(projectId));
+      }
       if (e.key === "ArrowLeft") go(-1);
       if (e.key === "ArrowRight") go(1);
     };
@@ -157,25 +138,25 @@ export function ProjectView({ projectId, imageId }: { projectId: string; imageId
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const counts = useMemo(() => Object.fromEntries(classes.map((c) => [c.id, boxes.filter((b) => b.cls === c.id).length])), [classes, boxes]);
+  const perClass = useMemo(() => Object.fromEntries(classes.map((c) => [c.id, boxes.filter((b) => b.cls === c.id).length])), [classes, boxes]);
 
-  if (missing) return <Shell rail={<HomeRail />}><div className="notice"><h2>Project not found</h2><Link to="/">Back to projects</Link></div></Shell>;
+  const back = returnUrl(projectId);
   if (unreachable) {
     return (
       <Shell rail={<HomeRail />}>
         <div className="notice">
           <Link to="/">Projects</Link>
-          <p className="empty">Cannot reach the server. Check that aquarela is running and reload.</p>
+          <p className="empty">Cannot reach the server. Check that Aquarela is running and reload.</p>
         </div>
       </Shell>
     );
   }
-  if (!item && !loaded) {
+  if (absent) {
     return (
       <Shell rail={<HomeRail />}>
         <div className="notice">
-          <Link to="/">Projects</Link>
-          <p className="empty">Loading...</p>
+          <h2>This image is not in this project.</h2>
+          <Link to={gridUrl(projectId, null)}>Back to {project.name}</Link>
         </div>
       </Shell>
     );
@@ -184,15 +165,15 @@ export function ProjectView({ projectId, imageId }: { projectId: string; imageId
   return (
     <Shell
       panel
-      crumb={<><Link to="/">Projects</Link><s>/</s><b title={project?.name}>{project?.name}</b></>}
+      crumb={<><Link to="/">Projects</Link><s>/</s><Link to={back} className="here" title={project.name}>{project.name}</Link></>}
       action={
         <div className="actions">
-          {item && (
-            <button type="button" className="btn newbtn" onClick={choose}>
-              <PlusIcon />
-              Add images
-            </button>
-          )}
+          <button type="button" className="btn newbtn" onClick={() => picker.current?.click()}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            Add images
+          </button>
           <button className="btn primary">Export</button>
         </div>
       }
@@ -215,19 +196,6 @@ export function ProjectView({ projectId, imageId }: { projectId: string; imageId
       }
     >
       <main>
-        {!item && (
-          <div className="emptywrap">
-            <div className="blank">
-              <div className="ic"><ImageIcon /></div>
-              <p>This project has no images yet.</p>
-              <button type="button" className="btn primary newbtn" onClick={choose}>
-                <PlusIcon />
-                Add images
-              </button>
-              <p className="faint">JPEG, PNG, WebP or BMP</p>
-            </div>
-          </div>
-        )}
         {image && (
           <Canvas
             image={image}
@@ -240,14 +208,14 @@ export function ProjectView({ projectId, imageId }: { projectId: string; imageId
             onChange={setBoxes}
             below={
               <div className="pager">
-                <button onClick={() => go(-1)} disabled={index === 0}>‹</button>
-                <span>{index + 1} / {items.length}</span>
-                <button onClick={() => go(1)} disabled={index === items.length - 1}>›</button>
+                <button onClick={() => go(-1)} disabled={index <= 0} aria-label="Previous image">‹</button>
+                <span>{index >= 0 ? index + 1 : "–"} / {Math.max(total, list.done ? list.items.length : 0)}</span>
+                <button onClick={() => go(1)} disabled={index < 0 || index >= last} aria-label="Next image">›</button>
               </div>
             }
           />
         )}
-        <UploadPanel view={upload.view} onCancel={upload.cancel} onRetry={upload.retry} onClose={upload.dismiss} />
+        {panel}
       </main>
       <input
         ref={picker}
@@ -258,7 +226,7 @@ export function ProjectView({ projectId, imageId }: { projectId: string; imageId
         tabIndex={-1}
         aria-label="Choose images"
         onChange={(e) => {
-          upload.start(Array.from(e.target.files ?? []));
+          onFiles(Array.from(e.target.files ?? []));
           e.target.value = "";
         }}
       />
@@ -266,7 +234,7 @@ export function ProjectView({ projectId, imageId }: { projectId: string; imageId
       <aside>
         <section>
           <Link to="/" className="back"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Projects</Link>
-          <div className="field"><span>Project</span><b>{project?.name}</b></div>
+          <div className="field"><span>Project</span><b>{project.name}</b></div>
         </section>
         {item && (
           <section>
@@ -275,7 +243,7 @@ export function ProjectView({ projectId, imageId }: { projectId: string; imageId
             <label className="field">
               <span>Status</span>
               <select aria-label="Status" value={item.status} onChange={(e) => changeStatus(e.target.value as Status)}>
-                {Object.entries(STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                {Object.entries(STATUS_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
           </section>
@@ -287,7 +255,7 @@ export function ProjectView({ projectId, imageId }: { projectId: string; imageId
             <div key={c.id} className={`row ${c.id === activeClass ? "on" : ""}`} onClick={() => setActiveClass(c.id)}>
               <span className="dot" style={{ background: c.color }} />
               {c.name}
-              <span className="n">{counts[c.id]}</span>
+              <span className="n">{perClass[c.id]}</span>
               <kbd>{c.key}</kbd>
             </div>
           ))}

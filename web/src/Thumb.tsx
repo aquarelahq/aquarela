@@ -37,14 +37,15 @@ type Props = {
   href: string;
   size: number;
   colors: Map<string, string> | null;
+  onOpen: (image: GridImage) => void;
 };
 
-function ThumbView({ image, href, size, colors }: Props) {
+function ThumbView({ image, href, size, colors, onOpen }: Props) {
   const [failed, setFailed] = useState(false);
   const scale = Math.min(size / image.width, size / image.height);
   const label = STATUS_LABEL[image.status];
   return (
-    <Link to={href} className="tile" aria-label={`${image.name}, ${label}`} title={image.name} draggable={false}>
+    <Link to={href} className="tile" aria-label={`${image.name}, ${label}`} title={image.name} onClick={() => onOpen(image)} draggable={false}>
       {failed ? (
         <span className="broken">
           <BrokenIcon />
