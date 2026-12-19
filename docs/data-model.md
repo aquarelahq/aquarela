@@ -80,6 +80,12 @@ CREATE TABLE annotations (
   share a name, and case folding differs between SQLite and Postgres.
 - **A class in use cannot be deleted** (the API answers `409`), so labels are
   never lost by accident.
+- **Thumbnails are files, not rows.** They are a cache that can be rebuilt
+  from the original, kept in Aquarela's own cache folder per project id, not
+  in the user's folders, so the schema does not change.
+- **The image list with shapes joins `annotations` by its primary key**, one
+  page at a time, so the grid gets its boxes without one request per image
+  and without a new index.
 - **`images_page`** lets the image list page by cursor and filter by status
   without scanning the whole table.
 
