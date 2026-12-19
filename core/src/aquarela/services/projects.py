@@ -56,16 +56,6 @@ def create_project(uow: UnitOfWork, name: str, path: str) -> Project:
     return _create(uow, name, root)
 
 
-def open_folder(uow: UnitOfWork, root: Path) -> Project:
-    """The project for an absolute folder path, created and scanned the first time."""
-    with uow:
-        try:
-            return uow.projects.get_by_path(str(root))
-        except NotFound:
-            pass
-    return _create(uow, root.name or str(root), root)
-
-
 def rename_project(uow: UnitOfWork, pid: str, name: str) -> Project:
     with uow:
         project = uow.projects.get(pid)
