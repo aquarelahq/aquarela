@@ -18,22 +18,23 @@ export type ProjectSummary = Project & {
 };
 
 const isBox = (s: Shape): s is BoxShape => s.type === "box";
-type ApiClass = { id: string; name: string; color: string; key: string | null };
+type ApiClass = { id: string; name: string; color: string; key: string | null; shapes: number };
 
 export class ApiError extends Error {
   constructor(
     public status: number,
     public code: string | null = null,
+    public details: Record<string, number> | null = null,
   ) {
     super(`API error ${status}`);
   }
 }
 
-type ErrorBody = { error?: { code?: string } };
+type ErrorBody = { error?: { code?: string; details?: Record<string, number> } };
 
 async function failure(res: Response): Promise<ApiError> {
   const body = (await res.json().catch(() => ({}))) as ErrorBody;
-  return new ApiError(res.status, body.error?.code ?? null);
+  return new ApiError(res.status, body.error?.code ?? null, body.error?.details ?? null);
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -42,6 +43,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     headers: init?.body ? { "Content-Type": "application/json" } : undefined,
   });
   if (!res.ok) throw await failure(res);
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 
@@ -70,10 +72,25 @@ export async function getProject(projectId: string): Promise<Project | null> {
 
 export const listProjects = () => request<ProjectSummary[]>("/projects");
 
+const toClass = (c: ApiClass): LabelClass => ({ id: c.id, name: c.name, color: c.color, key: c.key ?? "", shapes: c.shapes });
+
 export async function loadClasses(projectId: string): Promise<LabelClass[]> {
   const classes = await request<ApiClass[]>(`/projects/${projectId}/classes`);
-  return classes.map((c) => ({ id: c.id, name: c.name, color: c.color, key: c.key ?? "" }));
+  return classes.map(toClass);
 }
+
+export type ClassPatch = { name?: string; color?: string; key?: string | null; position?: number };
+
+export async function createClass(projectId: string, name: string): Promise<LabelClass> {
+  return toClass(await request<ApiClass>(`/projects/${projectId}/classes`, send("POST", { name })));
+}
+
+export async function patchClass(projectId: string, classId: string, patch: ClassPatch): Promise<LabelClass> {
+  return toClass(await request<ApiClass>(`/projects/${projectId}/classes/${classId}`, send("PATCH", patch)));
+}
+
+export const deleteClass = (projectId: string, classId: string, withLabels: boolean) =>
+  request<void>(`/projects/${projectId}/classes/${classId}${withLabels ? "?with_labels=true" : ""}`, { method: "DELETE" });
 
 export async function loadBoxes(imageId: string) {
   const res = await request<{ version: number; shapes: Shape[] }>(`/images/${imageId}/annotations`);

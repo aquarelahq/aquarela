@@ -12,8 +12,8 @@ import "./styles.css";
 
 function App() {
   const { path } = useRoute();
-  const match = /^\/projects\/([^/]+)(?:\/images\/([^/]+))?\/?$/.exec(path);
-  if (match?.[1]) return <ProjectScope key={match[1]} projectId={match[1]} imageId={match[2] ?? null} />;
+  const match = /^\/projects\/([^/]+)(?:\/images\/([^/]+)|\/(classes))?\/?$/.exec(path);
+  if (match?.[1]) return <ProjectScope key={match[1]} projectId={match[1]} imageId={match[2] ?? null} view={match[3] ? "classes" : "images"} />;
   return <Home />;
 }
 
