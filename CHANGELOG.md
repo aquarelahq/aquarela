@@ -6,6 +6,10 @@ All notable changes to Aquarela are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The canvas shows the image position, for example "2 / 3", when the image's file is missing.
+
 ### Added
 
 - Drop images or whole folders on the project page to add them, with a highlighted drop zone in an empty project.

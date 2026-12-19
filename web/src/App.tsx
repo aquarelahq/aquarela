@@ -168,6 +168,14 @@ export function ProjectView({ project, imageId, panel }: Props) {
     );
   }
 
+  const pager = (
+    <div className="pager">
+      <button onClick={() => go(-1)} disabled={index <= 0} aria-label="Previous image">‹</button>
+      <span>{index >= 0 ? index + 1 : "–"} / {Math.max(total, list.done ? list.items.length : 0)}</span>
+      <button onClick={() => go(1)} disabled={index < 0 || index >= last} aria-label="Next image">›</button>
+    </div>
+  );
+
   return (
     <Shell
       panel
@@ -197,6 +205,7 @@ export function ProjectView({ project, imageId, panel }: Props) {
             <div className="blank">
               <p>This image's file is missing from the project folder.</p>
               <Link to={back}>Back to {project.name}</Link>
+              {pager}
             </div>
           </div>
         )}
@@ -210,13 +219,7 @@ export function ProjectView({ project, imageId, panel }: Props) {
             selectedId={selectedId}
             onSelect={setSelectedId}
             onChange={setBoxes}
-            below={
-              <div className="pager">
-                <button onClick={() => go(-1)} disabled={index <= 0} aria-label="Previous image">‹</button>
-                <span>{index >= 0 ? index + 1 : "–"} / {Math.max(total, list.done ? list.items.length : 0)}</span>
-                <button onClick={() => go(1)} disabled={index < 0 || index >= last} aria-label="Next image">›</button>
-              </div>
-            }
+            below={pager}
           />
         )}
         {panel}
