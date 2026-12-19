@@ -1,9 +1,15 @@
 import type { Box, LabelClass } from "./canvas/types";
 
 export type Status = "todo" | "in_progress" | "in_review" | "done";
+export type BoxShape = { id: string; class_id: string; type: "box"; x: number; y: number; w: number; h: number };
+export type PolygonShape = { id: string; class_id: string; type: "polygon"; points: [number, number][] };
+export type PointShape = { id: string; class_id: string; type: "point"; x: number; y: number };
+export type OtherShape = PolygonShape | PointShape;
+export type Shape = BoxShape | OtherShape;
 export type ImageInfo = { id: string; name: string; width: number; height: number; status: Status };
+export type GridImage = ImageInfo & { shapes: Shape[] };
 export type ImageCounts = Record<Status, number>;
-export type Project = { id: string; name: string; path: string };
+export type Project = { id: string; name: string; path: string; image_counts: ImageCounts };
 export type ProjectSummary = Project & {
   image_counts: ImageCounts;
   edited_at: number;
@@ -11,9 +17,6 @@ export type ProjectSummary = Project & {
   first_unlabeled_image_id: string | null;
 };
 
-type BoxShape = { id: string; class_id: string; type: "box"; x: number; y: number; w: number; h: number };
-export type OtherShape = { id: string; class_id: string; type: "polygon" | "point" };
-type Shape = BoxShape | OtherShape;
 const isBox = (s: Shape): s is BoxShape => s.type === "box";
 type ApiClass = { id: string; name: string; color: string; key: string | null };
 
@@ -45,6 +48,30 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 const send = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
 export const fileUrl = (imageId: string) => `/api/images/${imageId}/file`;
+export const thumbnailUrl = (imageId: string) => `/api/images/${imageId}/thumbnail`;
+
+export type ImagePage = { items: GridImage[]; next: string | null };
+
+export function listImages(projectId: string, status: Status | null, cursor: string | null, limit: number): Promise<ImagePage> {
+  const q = new URLSearchParams({ limit: String(limit), include: "shapes" });
+  if (status) q.set("status", status);
+  if (cursor) q.set("cursor", cursor);
+  return request<ImagePage>(`/projects/${projectId}/images?${q}`);
+}
+
+export async function getProject(projectId: string): Promise<Project | null> {
+  try {
+    return await request<Project>(`/projects/${projectId}`);
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+export async function loadClasses(projectId: string): Promise<LabelClass[]> {
+  const classes = await request<ApiClass[]>(`/projects/${projectId}/classes`);
+  return classes.map((c) => ({ id: c.id, name: c.name, color: c.color, key: c.key ?? "" }));
+}
 
 export const listProjects = () => request<ProjectSummary[]>("/projects");
 

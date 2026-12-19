@@ -43,7 +43,7 @@ function PlusIcon() {
   );
 }
 
-export function ProjectView({ projectId }: { projectId: string }) {
+export function ProjectView({ projectId, imageId }: { projectId: string; imageId: string }) {
   const [project, setProject] = useState<Project | null>(null);
   const [classes, setClasses] = useState<LabelClass[]>([]);
   const [items, setItems] = useState<ImageInfo[]>([]);
@@ -61,7 +61,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
   const queue = useRef<Promise<void>>(Promise.resolve());
   const currentId = useRef<string | undefined>(undefined);
   const picker = useRef<HTMLInputElement>(null);
-  const wanted = useRef(new URLSearchParams(location.search).get("image"));
+  const wanted = useRef<string | null>(imageId);
 
   const upload = useUpload(projectId, (added) => setItems((all) => [...all, ...added]));
   const choose = () => picker.current?.click();
@@ -85,7 +85,6 @@ export function ProjectView({ projectId }: { projectId: string }) {
           setActiveClass(data.classes[0]?.id ?? "");
           const at = data.images.findIndex((i) => i.id === wanted.current);
           if (at > 0) setIndex(at);
-          if (wanted.current) history.replaceState(null, "", `/projects/${projectId}`);
           wanted.current = null;
         }
         setLoaded(true);

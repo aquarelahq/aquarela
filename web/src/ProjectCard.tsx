@@ -52,7 +52,7 @@ function Foot({ p, total, unlabeled }: { p: ProjectSummary; total: number; unlab
       </span>
     );
   }
-  return <Link to={`/projects/${p.id}?image=${p.first_unlabeled_image_id}`} className="go">Go to first unlabeled</Link>;
+  return <Link to={`/projects/${p.id}/images/${p.first_unlabeled_image_id}`} className="go">Go to first unlabeled</Link>;
 }
 
 export function ProjectCard({ p }: { p: ProjectSummary }) {
