@@ -87,6 +87,9 @@ class AnnotationRepository(Protocol):
     def uses_class(self, class_id: str) -> bool:
         """Whether any saved shape has this class."""
 
+    def shapes_of(self, image_ids: list[str]) -> dict[str, list[dict]]:
+        """The saved shapes of each image that has some, in one query."""
+
 
 class UnitOfWork(Protocol):
     """One transaction over every repository. Exiting without commit discards it."""

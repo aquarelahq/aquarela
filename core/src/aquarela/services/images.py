@@ -7,6 +7,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import BinaryIO
 
+from PIL import Image as PILImage
+
+from aquarela import thumbnails
 from aquarela.domain.errors import InvalidInput, NotFound, StorageError
 from aquarela.domain.model import STATUSES, Image, ImagePage
 from aquarela.domain.ports import UnitOfWork
@@ -20,6 +23,34 @@ def list_images(
     with uow:
         uow.projects.get(pid)
         return uow.images.page(pid, status, cursor, limit)
+
+
+def list_images_with_shapes(
+    uow: UnitOfWork, pid: str, status: str | None, cursor: str | None, limit: int
+) -> tuple[ImagePage, dict[str, list[dict]]]:
+    """One page of images and the shapes of each, in two queries."""
+    with uow:
+        uow.projects.get(pid)
+        page = uow.images.page(pid, status, cursor, limit)
+        return page, uow.annotations.shapes_of([i.id for i in page.items])
+
+
+def thumbnail(uow: UnitOfWork, iid: str) -> bytes:
+    """The JPEG thumbnail of an image, made once and then read from the cache."""
+    with uow:
+        image = uow.images.get(iid)
+    path = image_file(uow, iid)
+    cached = thumbnails.cached_path(image.project_id, iid)
+    try:
+        return cached.read_bytes()
+    except OSError:
+        pass
+    try:
+        data = thumbnails.render(path, image.width, image.height)
+    except (OSError, SyntaxError, ValueError, PILImage.DecompressionBombError):
+        raise NotFound("The file is no longer a readable image.") from None
+    thumbnails.store(cached, data)
+    return data
 
 
 def get_image(uow: UnitOfWork, iid: str) -> Image:

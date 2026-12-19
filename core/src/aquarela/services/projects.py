@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from aquarela import thumbnails
 from aquarela.domain.errors import NameTaken
 from aquarela.domain.model import ImageStats, Project, ProjectSummary
 from aquarela.domain.ports import UnitOfWork
@@ -80,6 +81,7 @@ def delete_project(uow: UnitOfWork, pid: str) -> None:
         if project.owns_folder:
             move_to_trash(Path(project.path))
         uow.commit()
+    thumbnails.remove_project(pid)
 
 
 def _check_name_free(uow: UnitOfWork, name: str, pid: str | None = None) -> None:

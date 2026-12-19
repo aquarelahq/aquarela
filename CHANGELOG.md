@@ -30,6 +30,8 @@ All notable changes to Aquarela are listed here. The format follows
   `~/aquarela`, with deletion sending that folder to the trash.
 - API contract details for managed projects: folder naming steps, no folder
   scanning, `AQUARELA_TRASH_DIR` and name rules on rename.
+- Image thumbnails for the project grid, kept in Aquarela's cache, and an
+  option to list a page of images with their shapes in one request.
 - API contract for the project page grid: image thumbnails with a long-lived
   cache and an option to list a page of images with their shapes.
 - API contract to add images to a project from the app: multipart uploads into

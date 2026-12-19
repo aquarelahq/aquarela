@@ -1,10 +1,10 @@
 import io
 import re
-from typing import Annotated
+from dataclasses import dataclass
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Request
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel
 from starlette.datastructures import FormData, UploadFile
 from starlette.exceptions import HTTPException
@@ -12,7 +12,7 @@ from starlette.formparsers import MultiPartException
 
 from aquarela.api.deps import Uow
 from aquarela.domain.errors import InvalidInput
-from aquarela.domain.model import Image, Status
+from aquarela.domain.model import STATUSES, Image, Status
 from aquarela.services import images
 
 router = APIRouter(prefix="/api")
@@ -32,16 +32,63 @@ def image_out(i: Image) -> dict:
     }
 
 
+MAX_LIMIT = 1000
+DEFAULT_LIMIT = 100
+THUMBNAIL_CACHE = "private, max-age=31536000, immutable"
+
+
+@dataclass(frozen=True)
+class PageQuery:
+    status: str | None
+    cursor: str | None
+    limit: int
+    with_shapes: bool
+
+
+def _one(request: Request, name: str) -> str | None:
+    values = request.query_params.getlist(name)
+    if len(values) > 1:
+        raise InvalidInput(f"{name}: give it once")
+    return values[0] if values else None
+
+
+def _page_query(request: Request) -> PageQuery:
+    """The list's parameters, checked after the project so `404` comes first."""
+    status = _one(request, "status")
+    if status is not None and status not in STATUSES:
+        raise InvalidInput(f"status: must be one of {', '.join(STATUSES)}")
+    limit = _one(request, "limit")
+    if limit is not None and not (limit.isdigit() and 1 <= int(limit) <= MAX_LIMIT):
+        raise InvalidInput(f"limit: must be a whole number from 1 to {MAX_LIMIT}")
+    include = request.query_params.getlist("include")
+    if include not in ([], ["shapes"]):
+        raise InvalidInput("include: the only value is shapes, given once")
+    return PageQuery(
+        status, _one(request, "cursor"), int(limit or DEFAULT_LIMIT), bool(include)
+    )
+
+
 @router.get("/projects/{pid}/images")
-def list_images(
-    pid: str,
-    uow: Uow,
-    status: Status | None = None,
-    cursor: str | None = None,
-    limit: Annotated[int, Query(ge=1, le=1000)] = 100,
-) -> dict:
-    page = images.list_images(uow, pid, status, cursor, limit)
-    return {"items": [image_out(i) for i in page.items], "next": page.next}
+def list_images(pid: str, request: Request, uow: Uow) -> dict:
+    images.project_folder(uow, pid)
+    q = _page_query(request)
+    if not q.with_shapes:
+        page = images.list_images(uow, pid, q.status, q.cursor, q.limit)
+        return {"items": [image_out(i) for i in page.items], "next": page.next}
+    page, shapes = images.list_images_with_shapes(uow, pid, q.status, q.cursor, q.limit)
+    return {
+        "items": [image_out(i) | {"shapes": shapes.get(i.id, [])} for i in page.items],
+        "next": page.next,
+    }
+
+
+@router.get("/images/{iid}/thumbnail")
+def image_thumbnail(iid: str, uow: Uow) -> Response:
+    return Response(
+        images.thumbnail(uow, iid),
+        media_type="image/jpeg",
+        headers={"Cache-Control": THUMBNAIL_CACHE},
+    )
 
 
 @router.get("/images/{iid}/file")
