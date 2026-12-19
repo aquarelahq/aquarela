@@ -16,6 +16,9 @@ All notable changes to Aquarela are listed here. The format follows
 - API contract to browse local folders, refuse a folder that is already a
   project and only answer requests for this machine's host names.
 - The core answers only requests whose `Host` is localhost (`400 invalid_host`).
+- Creating a project refuses a folder that is already a project (`409
+  path_taken`) and says why a path is not valid, instead of a `500` for an
+  unreadable folder.
 - Projects home page that lists every project with its image counts by status
   and opens any of them in the canvas.
 - Projects in the API report when they were last edited, a cover image and

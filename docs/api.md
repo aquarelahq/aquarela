@@ -54,6 +54,8 @@ The list and the detail also add three summary fields:
   expanded, `.` and `..` removed and symlinks followed. When it is not a folder
   the core can read, the server answers `422 invalid_path` with a `reason` (see
   Errors).
+  The body is checked first, so a blank name with a bad path answers
+  `422 invalid_request`.
 - A folder holds at most one project. When another project already has the
   same resolved path, the server answers `409 path_taken` with that project's
   `project_id`. Projects created before this rule that share a path are kept.

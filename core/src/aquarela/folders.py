@@ -1,6 +1,9 @@
+import os
 from pathlib import Path
 
 from PIL import Image
+
+from aquarela.domain.errors import InvalidPath
 
 EXTENSIONS = {".jpg", ".jpeg", ".png"}
 
@@ -23,3 +26,24 @@ def scan(root: Path) -> list[tuple[str, int, int]]:
             continue
         found.append((entry.name, width, height))
     return sorted(found)
+
+
+def resolve_folder(path: str) -> Path:
+    """The absolute, resolved folder at `path`, which may start with `~`.
+
+    Raises `InvalidPath` with a reason when it is not a folder the core can read.
+    """
+    expanded = Path(path).expanduser()
+    if not expanded.is_absolute():
+        raise InvalidPath("not_absolute", "Use a full path, starting with / or ~.")
+    root = expanded.resolve()
+    if not root.exists():
+        raise InvalidPath("not_found", "The folder does not exist.")
+    if not root.is_dir():
+        raise InvalidPath("not_a_folder", "The path is not a folder.")
+    try:
+        with os.scandir(root) as entries:
+            next(entries, None)
+    except OSError:
+        raise InvalidPath("not_readable", "The folder cannot be read.") from None
+    return root

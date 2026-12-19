@@ -4,6 +4,10 @@
 class DomainError(Exception):
     """Base class of every error the domain raises."""
 
+    def details(self) -> dict[str, str]:
+        """Fields for clients, added to the error object next to `code`."""
+        return {}
+
 
 class NotFound(DomainError):
     """The requested object does not exist."""
@@ -14,7 +18,14 @@ class InvalidInput(DomainError):
 
 
 class InvalidPath(DomainError):
-    """The project path is not a folder."""
+    """The path is not a folder the core can read. `reason` says why."""
+
+    def __init__(self, reason: str, message: str) -> None:
+        super().__init__(message)
+        self.reason = reason
+
+    def details(self) -> dict[str, str]:
+        return {"reason": self.reason}
 
 
 class Conflict(DomainError):
@@ -31,6 +42,17 @@ class KeyTaken(Conflict):
 
 class ClassInUse(Conflict):
     """Some label uses the class, so it cannot be deleted."""
+
+
+class PathTaken(Conflict):
+    """Another project already uses the folder."""
+
+    def __init__(self, project_id: str) -> None:
+        super().__init__("This folder is already a project.")
+        self.project_id = project_id
+
+    def details(self) -> dict[str, str]:
+        return {"project_id": self.project_id}
 
 
 class VersionConflict(Conflict):
