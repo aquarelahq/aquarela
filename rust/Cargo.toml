@@ -2,7 +2,7 @@
 name = "aquarela"
 version = "0.0.2"
 edition = "2021"
-description = "Open source data labeling tool. Paint, draw and label freely."
+description = "Open source data labeling tool for computer vision. Label your images and build datasets, all on your machine."
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/pqbas/aquarela"
