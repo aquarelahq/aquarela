@@ -64,6 +64,6 @@ export function ProjectScope({ projectId, imageId }: { projectId: string; imageI
       </Notice>
     );
   }
-  if (imageId) return <ProjectView project={state.project} imageId={imageId} panel={panel} onFiles={upload.start} />;
-  return <Grid project={state.project} refresh={refresh} panel={panel} />;
+  if (imageId) return <ProjectView project={state.project} imageId={imageId} panel={panel} />;
+  return <Grid project={state.project} refresh={refresh} onFiles={upload.start} panel={panel} />;
 }

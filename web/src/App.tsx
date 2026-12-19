@@ -1,28 +1,31 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ACCEPT } from "./upload/files";
 import { Canvas } from "./canvas/Canvas";
 import type { Box, LabelClass, Tool } from "./canvas/types";
 import { Link, navigate, replace } from "./route";
-import { gridUrl, imageUrl, returnUrl, STATUS_LABEL, STATUSES, statusOf } from "./gridMemory";
+import { gridUrl, imageUrl, rememberLast, returnUrl, STATUS_LABEL, STATUSES, statusOf } from "./gridMemory";
 import { loadMore, patchShapes, patchStatus, useImageList } from "./imageStore";
 import { HomeRail, Shell } from "./Shell";
 import { ApiError, fileUrl, loadBoxes, loadClasses, saveBoxes, setStatus, type OtherShape, type Project, type Status } from "./api";
 
+type Loaded = { src: string; img: HTMLImageElement | null };
+
 function useImage(src: string) {
-  const [img, setImg] = useState<HTMLImageElement | null>(null);
+  const [state, setState] = useState<Loaded | null>(null);
   useEffect(() => {
     const i = new Image();
-    i.onload = () => setImg(i);
+    i.onload = () => setState({ src, img: i });
+    i.onerror = () => setState({ src, img: null });
     i.src = src;
   }, [src]);
-  return img;
+  const current = state?.src === src ? state : null;
+  return { image: current?.img ?? null, failed: current !== null && current.img === null };
 }
 
 const filterOf = (projectId: string) => statusOf(new URL(returnUrl(projectId), location.origin).search);
 
-type Props = { project: Project; imageId: string; panel: ReactNode; onFiles: (files: File[]) => void };
+type Props = { project: Project; imageId: string; panel: ReactNode };
 
-export function ProjectView({ project, imageId, panel, onFiles }: Props) {
+export function ProjectView({ project, imageId, panel }: Props) {
   const projectId = project.id;
   const [classes, setClasses] = useState<LabelClass[]>([]);
   const [unreachable, setUnreachable] = useState(false);
@@ -36,7 +39,6 @@ export function ProjectView({ project, imageId, panel, onFiles }: Props) {
   const others = useRef(new Map<string, OtherShape[]>());
   const queue = useRef<Promise<void>>(Promise.resolve());
   const currentId = useRef<string | undefined>(undefined);
-  const picker = useRef<HTMLInputElement>(null);
 
   const noClasses = classes.length === 0;
   const activeTool: Tool = noClasses ? "select" : tool;
@@ -46,7 +48,7 @@ export function ProjectView({ project, imageId, panel, onFiles }: Props) {
   const item = list.items[index];
   const absent = index < 0 && list.done && filter === null;
   currentId.current = item?.id;
-  const image = useImage(item ? fileUrl(item.id) : "");
+  const { image, failed: fileMissing } = useImage(item ? fileUrl(item.id) : "");
 
   const counts = project.image_counts;
   const total = filter ? counts[filter] : STATUSES.reduce((n, s) => n + counts[s], 0);
@@ -68,6 +70,10 @@ export function ProjectView({ project, imageId, panel, onFiles }: Props) {
     if (behind) void loadMore(projectId, filter, 1000);
     else if (index < 0 && list.done && filter !== null) setFilter(null);
   }, [projectId, filter, index, last, list.done, list.failed, list.items.length]);
+
+  useEffect(() => {
+    if (item) rememberLast(projectId, item.id);
+  }, [projectId, item?.id]);
 
   const applyServer = async (id: string) => {
     const server = await loadBoxes(id);
@@ -166,17 +172,7 @@ export function ProjectView({ project, imageId, panel, onFiles }: Props) {
     <Shell
       panel
       crumb={<><Link to="/">Projects</Link><s>/</s><Link to={back} className="here" title={project.name}>{project.name}</Link></>}
-      action={
-        <div className="actions">
-          <button type="button" className="btn newbtn" onClick={() => picker.current?.click()}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            Add images
-          </button>
-          <button className="btn primary">Export</button>
-        </div>
-      }
+      action={<div className="actions"><button className="btn primary">Export</button></div>}
       rail={
         <>
           <button className={`tool ${activeTool === "select" ? "on" : ""}`} onClick={() => setTool("select")} title="Select (V)">
@@ -196,6 +192,14 @@ export function ProjectView({ project, imageId, panel, onFiles }: Props) {
       }
     >
       <main>
+        {fileMissing && (
+          <div className="emptywrap">
+            <div className="blank">
+              <p>This image's file is missing from the project folder.</p>
+              <Link to={back}>Back to {project.name}</Link>
+            </div>
+          </div>
+        )}
         {image && (
           <Canvas
             image={image}
@@ -217,19 +221,6 @@ export function ProjectView({ project, imageId, panel, onFiles }: Props) {
         )}
         {panel}
       </main>
-      <input
-        ref={picker}
-        type="file"
-        multiple
-        accept={ACCEPT}
-        className="vh"
-        tabIndex={-1}
-        aria-label="Choose images"
-        onChange={(e) => {
-          onFiles(Array.from(e.target.files ?? []));
-          e.target.value = "";
-        }}
-      />
 
       <aside>
         <section>
