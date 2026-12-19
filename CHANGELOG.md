@@ -29,6 +29,8 @@ All notable changes to Aquarela are listed here. The format follows
   `~/aquarela`, with deletion sending that folder to the trash.
 - API contract details for managed projects: folder naming steps, no folder
   scanning, `AQUARELA_TRASH_DIR` and name rules on rename.
+- API contract to add images to a project from the app: multipart uploads into
+  the project folder, per-file errors and a cross-site origin check.
 - New project button on the home page. It asks only for a name and opens the
   new project, which shows an empty state until it has images.
 - Projects home page that lists every project with its image counts by status

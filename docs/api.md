@@ -69,7 +69,8 @@ created or is not a folder, for example a file, creating a project answers
 `500 storage_error`.
 
 Aquarela never scans the folder. An image exists for the API only once it is
-added through the app (#52), which writes its file and its row together. Files
+added through the app (see [Adding images](#adding-images)), which writes its
+file and its row together. Files
 copied into the folder by hand are not listed. When an image's file is removed
 by hand, its row stays, and `GET /api/images/{iid}/file` answers `404
 not_found`.
@@ -127,6 +128,7 @@ A class:
 ```
 GET    /api/projects/{pid}/images?status=todo&cursor=…&limit=100
                                       {items: [{id, name, width, height, status}], next}
+POST   /api/projects/{pid}/images     Add image files  (multipart/form-data, field files)
 GET    /api/images/{iid}/file         The original file
 PATCH  /api/images/{iid}              Change status  {status}
 ```
@@ -134,13 +136,131 @@ PATCH  /api/images/{iid}              Change status  {status}
 - `status` is one of `todo`, `in_progress`, `in_review`, `done`. New images
   start as `todo`. Without `status` the list returns every image.
 - `name` is the file name inside the project folder.
-- Images are listed in the order they were found, by `id`.
+- Images are listed in the order they were added, by `id`. The images of one
+  request keep the order in which their files were sent.
 - `limit` goes from 1 to 1000 and is 100 by default.
 - `next` is the cursor for the following page, or `null` on the last page.
   Pass it back as `cursor` without changing it. Cursors stay fast with 100,000
   images.
 - `PATCH` answers with the image. `file` answers `404 not_found` when the file
   is no longer on disk.
+
+### Adding images
+
+`POST /api/projects/{pid}/images` takes a `multipart/form-data` body with one
+or more parts named `files`, each holding one image file. It copies each
+accepted file into the project folder and creates its row, so an image never
+exists without its file. Each file is accepted or rejected on its own: one bad
+file does not stop the others.
+
+It answers `200`, even when every file was rejected, with the images it added
+and the files it rejected, both in the order they were sent:
+
+```json
+{
+  "added":  [{"id": "01JC…", "name": "dog.jpg", "width": 1920, "height": 1080, "status": "todo"}],
+  "failed": [{"file": "notes.txt", "error": {"code": "unsupported_file", "message": "…"}}]
+}
+```
+
+- Items of `added` have the shape of the image list, so the canvas can show
+  them without another request. Every new image is `todo`, so the project's
+  `todo` count goes up by the length of `added`.
+- `file` in `failed` is the part's file name exactly as it was sent, before
+  any cleaning, so the app can show the user which of their files failed. It
+  is `""` when the part had no file name.
+- The images added by one request get increasing `id`s in the order their
+  files were sent, even within the same millisecond, so the list shows them
+  in that order.
+- The app sends a large drop, such as a few hundred images, as several
+  requests one after another and shows progress between them. A failed
+  request does not undo the earlier ones.
+
+#### Limits
+
+A request holds at most 100 files, and a file at most 100 MB (104,857,600
+bytes). Tests lower them with `AQUARELA_MAX_UPLOAD_FILES` and
+`AQUARELA_MAX_UPLOAD_BYTES`, read when the app starts. They are not meant for
+users.
+
+An image may have at most 178,956,970 pixels (width times height), so a
+20,000 by 8,900 drone photo fits. The size is read from the file's header,
+without decoding the pixels, so a file that claims more is rejected without
+being unpacked.
+
+#### Order of checks
+
+The whole request is rejected, and nothing is added, by the first of these
+that applies:
+
+1. `400 invalid_host`, see [Allowed hosts](#allowed-hosts).
+2. `403 invalid_origin`, see [Allowed hosts](#allowed-hosts).
+3. `404 not_found` when the project does not exist.
+4. `422 invalid_request` when the body is not `multipart/form-data`, has a
+   part not named `files`, has no `files` part, or has more files than the
+   limit.
+5. `500 storage_error` when the project folder is missing or is not a folder.
+
+Each file is then checked in order, and the first rule it breaks puts it in
+`failed` with that code:
+
+1. `file_too_large` when it is over the size limit.
+2. `unsupported_file` when its name is empty after cleaning (see below), or
+   it is not a readable image whose extension matches its format:
+   - Formats: JPEG (`.jpg`, `.jpeg`), PNG (`.png`), WebP (`.webp`) and BMP
+     (`.bmp`), with the extension in any letter case. The format is read from
+     the bytes, never from the extension or the part's `Content-Type`.
+   - Readable means the header gives a width and height of at least 1 pixel
+     and at most the pixel limit, and the whole image decodes. An empty,
+     truncated or damaged file is unsupported.
+   - An animated WebP is accepted, and only its first frame is labeled.
+3. `name_taken` when the cleaned name is already used, ignoring letter case,
+   by an image of the project, by any file or folder in the project folder,
+   or by an earlier file of the same request. This holds for every project,
+   including those linked to a folder the user already had. Aquarela never
+   overwrites or renames a file.
+4. `storage_error` when the file cannot be written, for example because the
+   disk is full.
+
+#### Names
+
+The image `name` is the part's file name, cleaned in this order:
+
+1. Only the text after the last `/` or `\` is kept, so every image sits
+   directly in the project folder, never in a subfolder.
+2. It is converted to Unicode NFC, so the same name typed on macOS and on
+   Linux is the same name.
+3. `/ \ : * ? " < > |` and control characters become `-`.
+4. Leading and trailing spaces and dots are removed.
+5. The extension is the text after the last dot, so `scan.tar.jpg` has
+   extension `jpg` and stem `scan.tar`. When the stem is longer than 100
+   characters (Unicode code points), it is cut to 100 and its trailing
+   spaces and dots are removed.
+6. When the stem is empty, or the text before its first dot is a reserved
+   Windows name (`CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, `LPT1` to
+   `LPT9`) in any letter case, the stem becomes `image`.
+
+A name with no dot after step 4, such as `""`, `.` or `photo`, has no valid
+extension and is `unsupported_file`.
+
+#### Size and orientation
+
+The file is stored byte for byte, without being recompressed. `width` and
+`height` are the size the browser shows. For a JPEG whose EXIF orientation is
+5, 6, 7 or 8 (turned by 90 degrees) they are swapped from the stored pixels.
+Orientations 1 to 4, missing or unreadable EXIF, and the other formats keep
+the stored size. EXIF that cannot be read never rejects the file.
+
+#### What is not observable
+
+A file is written under a temporary name in the project folder and renamed
+once complete, and its row is committed right after. When the row cannot be
+saved, the file is removed and the file fails with `storage_error`. Two
+requests adding the same name at once can never both succeed: one gets
+`name_taken`. When the client disconnects mid-request, files already renamed
+keep their rows, and nothing else is kept. Temporary names start with
+`.aquarela-` and are never listed. Tests do not need to observe these steps
+and have no seam into them; they are the builder's duty.
 
 ## Annotations
 
@@ -205,13 +325,20 @@ Errors use the HTTP status code and this body:
 | Status | Code               | When                                                  |
 | ------ | ------------------ | ----------------------------------------------------- |
 | 400    | `invalid_host`     | The `Host` header is not a name of this machine       |
+| 403    | `invalid_origin`   | A request that changes data comes from another site   |
 | 404    | `not_found`        | The project, class, image or file does not exist      |
 | 409    | `name_taken`       | Another project, or class in the project, has that name |
+| —      | `name_taken`       | An added file has the name of an image or file of the project |
+| —      | `unsupported_file` | An added file is not a supported image                |
+| —      | `file_too_large`   | An added file is over 100 MB                          |
 | 409    | `key_taken`        | Another class in the project uses that key            |
 | 409    | `class_in_use`     | A class that some label uses cannot be deleted        |
 | 409    | `version_conflict` | The annotations changed since the client read them    |
 | 422    | `invalid_request`  | The body or a parameter is missing or not valid       |
-| 500    | `storage_error`    | The project folder cannot be created or sent to the trash |
+| 500    | `storage_error`    | The project folder cannot be created, used or sent to the trash |
+
+Codes with no status only appear inside `failed` when adding images, where an
+added file can also fail with `storage_error`.
 
 ## Allowed hosts
 
@@ -224,4 +351,18 @@ Docker with `-p 8080:8080` keeps working because the browser sends `Host: localh
 configurable.
 
 The core sends no CORS headers, so a page on another origin cannot send the
-JSON requests that change data.
+JSON requests that change data. A browser does let any page send a
+`multipart/form-data` form without asking, so the host check alone would let
+another site add images. The origin check closes that:
+
+- It applies to every `POST`, `PUT`, `PATCH` and `DELETE`, after the host
+  check.
+- A request with no `Origin` header passes, as scripts and tests send none.
+- Otherwise the `Origin` must be exactly `http://` followed by the request's
+  `Host` header, ignoring letter case. Anything else, including `https://…`,
+  another port and `Origin: null`, gets `403 invalid_origin`.
+- The Vite dev server on port 5173 proxies `/api` to the core without
+  rewriting `Host`, so the core receives `Host: localhost:5173` and `Origin:
+  http://localhost:5173`, which match. The proxy must keep `changeOrigin`
+  off.
+- Tests use `Host: localhost`, so the passing origin is `http://localhost`.
