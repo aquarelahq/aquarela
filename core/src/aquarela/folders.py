@@ -4,6 +4,8 @@ import os
 import re
 from pathlib import Path
 
+from send2trash import send2trash
+
 from aquarela.domain.errors import StorageError
 
 MAX_LENGTH = 100
@@ -55,3 +57,28 @@ def remove_empty_folder(folder: Path) -> None:
         folder.rmdir()
     except OSError:
         pass
+
+
+def move_to_trash(folder: Path) -> None:
+    """Send a project folder to the system's trash, or to `AQUARELA_TRASH_DIR`.
+
+    A folder that is already gone needs no move. Nothing changes on failure.
+    """
+    if not folder.exists():
+        return
+    try:
+        trash = os.environ.get("AQUARELA_TRASH_DIR")
+        if trash:
+            os.rename(folder, _free_path(Path(trash), folder.name))
+        else:
+            send2trash(folder)
+    except OSError as exc:
+        raise StorageError("The project folder cannot be sent to the trash.") from exc
+
+
+def _free_path(parent: Path, name: str) -> Path:
+    """`parent / name`, or with ` 2`, ` 3`… when that name is taken."""
+    n = 1
+    while (path := parent / (name if n == 1 else f"{name} {n}")).exists():
+        n += 1
+    return path
