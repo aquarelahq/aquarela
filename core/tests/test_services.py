@@ -31,7 +31,6 @@ def test_create_project_scans_the_folder(uow, pid, tmp_path):
     page = images.list_images(uow, pid, None, None, 10)
     assert sorted(i.name for i in page.items) == ["a.png", "b.png"]
     assert projects.project_detail(uow, pid)[1]["todo"] == 2
-    assert projects.open_folder(uow, tmp_path.resolve()).id == pid
     with pytest.raises(InvalidPath):
         projects.create_project(uow, "x", str(tmp_path / "a.png"))
 

@@ -19,8 +19,8 @@ All notable changes to Aquarela are listed here. The format follows
 - Creating a project refuses a folder that is already a project (`409
   path_taken`) and says why a path is not valid, instead of a `500` for an
   unreadable folder.
-- `GET /api/folders` lists the subfolders of a local folder, to pick the
-  folder of a new project.
+- The command line only starts the app. `GET /api/folders` and the folder
+  argument are gone, and unknown API paths answer `404 not_found`.
 - API contract for projects created by name, each in its own folder under
   `~/aquarela`, with deletion sending that folder to the trash.
 - API contract details for managed projects: folder naming steps, no folder

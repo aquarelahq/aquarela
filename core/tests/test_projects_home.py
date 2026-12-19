@@ -125,46 +125,12 @@ def opened(database, monkeypatch):
     return urls
 
 
-def test_open_folder_returns_the_project_id(client, tmp_path):
-    folder = make_folder(tmp_path, "cats", 2)
-    pid = cli.open_folder(folder)
-    items = listed(client)
-    assert [p["id"] for p in items] == [pid]
-    assert Path(items[0]["path"]) == folder
-
-
-def test_open_folder_twice_returns_the_same_id(client, tmp_path):
-    folder = make_folder(tmp_path, "cats", 2)
-    assert cli.open_folder(folder) == cli.open_folder(folder)
-    assert len(listed(client)) == 1
-
-
-def test_open_folder_returns_distinct_ids_per_folder(client, tmp_path):
-    a = cli.open_folder(make_folder(tmp_path, "cats", 1))
-    b = cli.open_folder(make_folder(tmp_path, "dogs", 1))
-    assert a != b
-    assert {p["id"] for p in listed(client)} == {a, b}
-
-
-def test_command_with_folder_opens_that_project(client, tmp_path, opened):
-    cats = make_folder(tmp_path, "cats", 1)
-    dogs = make_folder(tmp_path, "dogs", 1)
-    cli.main([str(cats), "--port", "8123"])
-    cli.main([str(dogs), "--port", "8123"])
-    ids = {Path(p["path"]).name: p["id"] for p in listed(client)}
-    assert opened == [
-        f"http://127.0.0.1:8123/projects/{ids['cats']}",
-        f"http://127.0.0.1:8123/projects/{ids['dogs']}",
-    ]
-
-
 def test_command_without_folder_opens_the_home(client, opened):
     cli.main(["--port", "8123"])
     assert [u.rstrip("/") for u in opened] == ["http://127.0.0.1:8123"]
     assert listed(client) == []
 
 
-def test_command_with_folder_and_no_browser_opens_nothing(client, tmp_path, opened):
-    cli.main([str(make_folder(tmp_path, "cats", 1)), "--no-browser", "--port", "8123"])
+def test_command_with_no_browser_opens_nothing(client, opened):
+    cli.main(["--no-browser", "--port", "8123"])
     assert opened == []
-    assert len(listed(client)) == 1

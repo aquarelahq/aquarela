@@ -42,7 +42,6 @@ def test_other_host_gets_400_invalid_host(client, host):
         ("GET", "/api/health"),
         ("GET", "/api/projects"),
         ("GET", "/api/projects/nope"),
-        ("GET", "/api/folders"),
         ("GET", "/api/nothing-here"),
         ("GET", "/"),
         ("GET", "/some/web/route"),
