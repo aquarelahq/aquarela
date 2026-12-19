@@ -19,6 +19,8 @@ All notable changes to Aquarela are listed here. The format follows
 - Creating a project refuses a folder that is already a project (`409
   path_taken`) and says why a path is not valid, instead of a `500` for an
   unreadable folder.
+- `GET /api/folders` lists the subfolders of a local folder, to pick the
+  folder of a new project.
 - Projects home page that lists every project with its image counts by status
   and opens any of them in the canvas.
 - Projects in the API report when they were last edited, a cover image and

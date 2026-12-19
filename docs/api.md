@@ -87,15 +87,17 @@ on the machine that runs the core, which is the container under Docker.
 }
 ```
 
-- Without `path` it lists the home folder of the user running the core. `path`
-  follows the rules of a project path, and the answer carries it resolved.
+- Without `path`, or with an empty one, it lists the home folder of the user
+  running the core, with the same errors as any other path. `path` follows the
+  rules of a project path, and the answer carries it resolved.
 - `parent` is the resolved parent folder, or `null` at the root.
 - `folders` holds the subfolders only, never files, sorted by name ignoring
   case. Names that start with `.` are left out. A symlink to a folder keeps its
-  own `name` and has the resolved `path` of its target.
+  own `name` and has the resolved `path` of its target. A broken symlink is
+  left out.
 - `image_count` is the number of files that creating a project here would
-  scan: `.jpg`, `.jpeg` and `.png` at the root of the folder, not hidden,
-  counted by extension without opening them. Subfolders have no count.
+  scan: `.jpg`, `.jpeg` and `.png` in any letter case at the root of the
+  folder, not hidden, counted by extension without opening them. Subfolders have no count.
 - `project_id` is the project that already uses that folder, or `null`, so the
   client can point to it before trying to create a second one.
 - At most 1000 subfolders are returned, the first ones by that order, and
