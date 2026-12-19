@@ -56,6 +56,9 @@ class ImageRepository(Protocol):
     def update(self, image: Image) -> None:
         """Store the status and `updated_at`, or `NotFound`."""
 
+    def names(self, project_id: str) -> list[str]:
+        """The names of every image of the project."""
+
     def page(
         self, project_id: str, status: str | None, cursor: str | None, limit: int
     ) -> ImagePage:

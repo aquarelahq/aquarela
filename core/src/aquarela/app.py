@@ -11,6 +11,7 @@ from aquarela import errors
 from aquarela.api import annotations, classes, images, projects
 from aquarela.db.engine import database_url, make_engine, migrate
 from aquarela.hosts import AllowedHosts, SameOrigin
+from aquarela.uploads import limits_from_env
 
 STATIC = Path(__file__).parent / "static"
 
@@ -20,6 +21,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     url = database_url()
     migrate(url)
     app.state.engine = make_engine(url)
+    app.state.upload_limits = limits_from_env()
     yield
     app.state.engine.dispose()
 

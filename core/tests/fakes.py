@@ -78,6 +78,9 @@ class FakeImages(FakeRepository):
             raise Conflict(item.name)
         super().add(item)
 
+    def names(self, project_id):
+        return [i.name for i in self.items.values() if i.project_id == project_id]
+
     def page(self, project_id, status, cursor, limit):
         found = sorted(
             (i for i in self.items.values() if i.project_id == project_id),
