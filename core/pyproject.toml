@@ -1,7 +1,7 @@
 [project]
 name = "aquarela"
 version = "0.0.2"
-description = "Open source data labeling tool. Paint, draw and label freely."
+description = "Open source data labeling tool for computer vision. Label your images and build datasets, all on your machine."
 readme = "README.md"
 license = "MIT"
 authors = [{ name = "Percy Cubas" }]

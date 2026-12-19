@@ -86,6 +86,8 @@ All notable changes to Aquarela are listed here. The format follows
   `db/repositories` modules are gone.
 - The `aquarela <folder>` tests run in-process and start a real command only for
   the command line and the exit code, so they take seconds instead of a minute.
+- The tagline describes Aquarela as a labeling tool for computer vision, not a
+  paint app.
 
 ### Fixed
 
