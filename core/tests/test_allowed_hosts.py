@@ -62,16 +62,13 @@ def test_bad_host_beats_validation_errors(client):
     assert r.json()["error"]["code"] == "invalid_host"
 
 
-def test_bad_host_does_not_write(client, tmp_path):
-    folder = tmp_path / "images"
-    folder.mkdir()
+def test_bad_host_does_not_write(client, projects_dir):
     r = client.post(
-        "/api/projects",
-        json={"name": "Cats", "path": str(folder)},
-        headers={"Host": "evil.com"},
+        "/api/projects", json={"name": "Cats"}, headers={"Host": "evil.com"}
     )
     assert r.status_code == 400
     assert client.get("/api/projects").json() == []
+    assert not projects_dir.exists() or list(projects_dir.iterdir()) == []
 
 
 def test_allowed_host_keeps_normal_errors(client):

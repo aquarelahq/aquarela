@@ -17,15 +17,8 @@ class InvalidInput(DomainError):
     """The input breaks a business rule."""
 
 
-class InvalidPath(DomainError):
-    """The path is not a folder the core can read. `reason` says why."""
-
-    def __init__(self, reason: str, message: str) -> None:
-        super().__init__(message)
-        self.reason = reason
-
-    def details(self) -> dict[str, str]:
-        return {"reason": self.reason}
+class StorageError(DomainError):
+    """A project folder cannot be created or moved on disk."""
 
 
 class Conflict(DomainError):
@@ -33,7 +26,7 @@ class Conflict(DomainError):
 
 
 class NameTaken(Conflict):
-    """Another class of the project already has that name."""
+    """Another project, or class of the project, already has that name."""
 
 
 class KeyTaken(Conflict):
@@ -42,17 +35,6 @@ class KeyTaken(Conflict):
 
 class ClassInUse(Conflict):
     """Some label uses the class, so it cannot be deleted."""
-
-
-class PathTaken(Conflict):
-    """Another project already uses the folder."""
-
-    def __init__(self, project_id: str) -> None:
-        super().__init__("This folder is already a project.")
-        self.project_id = project_id
-
-    def details(self) -> dict[str, str]:
-        return {"project_id": self.project_id}
 
 
 class VersionConflict(Conflict):

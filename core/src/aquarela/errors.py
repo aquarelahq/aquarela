@@ -7,11 +7,10 @@ from aquarela.domain.errors import (
     Conflict,
     DomainError,
     InvalidInput,
-    InvalidPath,
     KeyTaken,
     NameTaken,
     NotFound,
-    PathTaken,
+    StorageError,
     VersionConflict,
 )
 
@@ -21,10 +20,9 @@ HTTP = {
     KeyTaken: (409, "key_taken"),
     ClassInUse: (409, "class_in_use"),
     VersionConflict: (409, "version_conflict"),
-    PathTaken: (409, "path_taken"),
     Conflict: (409, "conflict"),
     InvalidInput: (422, "invalid_request"),
-    InvalidPath: (422, "invalid_path"),
+    StorageError: (500, "storage_error"),
 }
 
 

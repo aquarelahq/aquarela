@@ -3,19 +3,15 @@
 import time
 
 import pytest
-from PIL import Image
 
 FIELDS = {"edited_at", "cover_image_id", "first_unlabeled_image_id"}
 
 
-def make_project(client, tmp_path, name, n):
-    folder = tmp_path / name
-    folder.mkdir()
-    for i in range(n):
-        Image.new("RGB", (100, 50), "red").save(folder / f"{name}{i}.png")
-    r = client.post("/api/projects", json={"name": name, "path": str(folder)})
+def make_project(client, add_images, name, n):
+    r = client.post("/api/projects", json={"name": name})
     assert r.status_code == 201
     pid = r.json()["id"]
+    add_images(r.json(), [(100, 50)] * n)
     items = client.get(f"/api/projects/{pid}/images?limit=1000").json()["items"]
     return pid, [i["id"] for i in items]
 
@@ -40,8 +36,8 @@ def tick():
 
 
 @pytest.fixture
-def one(client, tmp_path):
-    pid, ids = make_project(client, tmp_path, "one", 3)
+def one(client, add_images):
+    pid, ids = make_project(client, add_images, "one", 3)
     return pid, ids
 
 
@@ -107,8 +103,8 @@ def test_first_unlabeled_is_null_when_everything_is_labeled(client, one):
     assert detail(client, pid)["cover_image_id"] == ids[0]
 
 
-def test_project_without_images_has_null_cover_and_unlabeled(client, tmp_path):
-    pid, _ = make_project(client, tmp_path, "empty", 0)
+def test_project_without_images_has_null_cover_and_unlabeled(client, add_images):
+    pid, _ = make_project(client, add_images, "empty", 0)
     for p in (detail(client, pid), from_list(client, pid)):
         assert p["cover_image_id"] is None
         assert p["first_unlabeled_image_id"] is None
@@ -179,19 +175,19 @@ def test_editing_an_existing_label_moves_edited_at_again(client, one):
     assert detail(client, pid)["edited_at"] > first
 
 
-def test_editing_one_project_does_not_move_another(client, tmp_path):
-    _, a_ids = make_project(client, tmp_path, "a", 2)
-    b, _ = make_project(client, tmp_path, "b", 2)
+def test_editing_one_project_does_not_move_another(client, add_images):
+    _, a_ids = make_project(client, add_images, "a", 2)
+    b, _ = make_project(client, add_images, "b", 2)
     before = detail(client, b)["edited_at"]
     tick()
     set_status(client, a_ids[0], "done")
     assert detail(client, b)["edited_at"] == before
 
 
-def test_list_has_per_project_values_and_equals_detail(client, tmp_path):
-    a, a_ids = make_project(client, tmp_path, "a", 3)
-    b, b_ids = make_project(client, tmp_path, "b", 2)
-    c, _ = make_project(client, tmp_path, "c", 0)
+def test_list_has_per_project_values_and_equals_detail(client, add_images):
+    a, a_ids = make_project(client, add_images, "a", 3)
+    b, b_ids = make_project(client, add_images, "b", 2)
+    c, _ = make_project(client, add_images, "c", 0)
     set_status(client, a_ids[0], "done")
     set_status(client, b_ids[0], "in_progress")
     items = {p["id"]: p for p in client.get("/api/projects").json()}
@@ -210,12 +206,12 @@ def test_unknown_project_detail_is_still_404(client):
     assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
 
 
-def test_project_listing_does_not_query_per_project(client, tmp_path):
+def test_project_listing_does_not_query_per_project(client, add_images):
     from sqlalchemy import event
     from sqlalchemy.engine import Engine
 
     for i in range(6):
-        make_project(client, tmp_path, f"p{i}", 2)
+        make_project(client, add_images, f"p{i}", 2)
     count = {"n": 0}
 
     def on_exec(*_a, **_k):
@@ -226,7 +222,7 @@ def test_project_listing_does_not_query_per_project(client, tmp_path):
         client.get("/api/projects")
         small = count["n"]
         for i in range(6, 12):
-            make_project(client, tmp_path, f"p{i}", 2)
+            make_project(client, add_images, f"p{i}", 2)
         count["n"] = 0
         client.get("/api/projects")
         large = count["n"]

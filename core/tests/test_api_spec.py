@@ -2,6 +2,7 @@
 
 import struct
 import zlib
+from pathlib import Path
 
 import pytest
 
@@ -33,8 +34,8 @@ def find_counts(obj):
     return None
 
 
-def new_project(client, folder, name="P"):
-    r = client.post("/api/projects", json={"name": name, "path": str(folder)})
+def new_project(client, name="P"):
+    r = client.post("/api/projects", json={"name": name})
     assert r.status_code in (200, 201), r.text
     return r.json()
 
@@ -52,20 +53,20 @@ def new_class(client, pid, name, key=None, color="#aa0000"):
 # ---------- Projects ----------
 
 
-def test_post_projects_crea_desde_carpeta(client, tmp_path):
-    p = new_project(client, tmp_path, "Gatos")
+def test_post_projects_crea_por_nombre(client):
+    p = new_project(client, "Gatos")
     assert p["name"] == "Gatos" and p["id"]
 
 
-def test_get_projects_lista(client, tmp_path):
-    p = new_project(client, tmp_path, "Gatos")
+def test_get_projects_lista(client):
+    p = new_project(client, "Gatos")
     r = client.get("/api/projects")
     assert r.status_code == 200
     assert p["id"] in [x["id"] for x in r.json()]
 
 
-def test_get_project_detalle_con_conteo_por_estado(client, tmp_path):
-    p = new_project(client, tmp_path)
+def test_get_project_detalle_con_conteo_por_estado(client):
+    p = new_project(client)
     r = client.get(f"/api/projects/{p['id']}")
     assert r.status_code == 200
     assert r.json()["id"] == p["id"]
@@ -78,38 +79,33 @@ def test_get_project_inexistente_404(client):
     assert client.get("/api/projects/no-existe").status_code == 404
 
 
-def test_patch_project_renombra(client, tmp_path):
-    p = new_project(client, tmp_path, "Viejo")
+def test_patch_project_renombra(client):
+    p = new_project(client, "Viejo")
     r = client.patch(f"/api/projects/{p['id']}", json={"name": "Nuevo"})
     assert r.status_code == 200
     assert client.get(f"/api/projects/{p['id']}").json()["name"] == "Nuevo"
 
 
-def test_delete_project_deja_las_imagenes_en_disco(client, tmp_path):
-    folder = tmp_path / "imgs"
-    folder.mkdir()
-    img = folder / "a.png"
-    img.write_bytes(png_bytes())
-    p = new_project(client, folder)
+def test_delete_project_lo_quita_de_la_lista(client):
+    p = new_project(client)
     r = client.delete(f"/api/projects/{p['id']}")
     assert r.status_code in (200, 204)
     assert client.get(f"/api/projects/{p['id']}").status_code == 404
     assert p["id"] not in [x["id"] for x in client.get("/api/projects").json()]
-    assert img.exists()
 
 
 # ---------- Classes ----------
 
 
-def test_post_class_crea(client, tmp_path):
-    p = new_project(client, tmp_path)
+def test_post_class_crea(client):
+    p = new_project(client)
     c = new_class(client, p["id"], "gato", key="1", color="#112233")
     assert c["id"] and c["name"] == "gato"
     assert c["color"] == "#112233" and c["key"] == "1"
 
 
-def test_get_classes_en_orden_del_panel(client, tmp_path):
-    p = new_project(client, tmp_path)
+def test_get_classes_en_orden_del_panel(client):
+    p = new_project(client)
     for n in ("a", "b", "c"):
         new_class(client, p["id"], n)
     r = client.get(classes_url(p["id"]))
@@ -117,8 +113,8 @@ def test_get_classes_en_orden_del_panel(client, tmp_path):
     assert [c["name"] for c in r.json()] == ["a", "b", "c"]
 
 
-def test_patch_class_actualiza_nombre_color_y_tecla(client, tmp_path):
-    p = new_project(client, tmp_path)
+def test_patch_class_actualiza_nombre_color_y_tecla(client):
+    p = new_project(client)
     c = new_class(client, p["id"], "a", key="1")
     r = client.patch(
         classes_url(p["id"], c["id"]),
@@ -129,8 +125,8 @@ def test_patch_class_actualiza_nombre_color_y_tecla(client, tmp_path):
     assert (got["name"], got["color"], got["key"]) == ("b", "#00ff00", "2")
 
 
-def test_patch_class_position_cambia_el_orden(client, tmp_path):
-    p = new_project(client, tmp_path)
+def test_patch_class_position_cambia_el_orden(client):
+    p = new_project(client)
     _, _, c = (new_class(client, p["id"], n) for n in "abc")
     r = client.patch(classes_url(p["id"], c["id"]), json={"position": 0})
     assert r.status_code == 200
@@ -138,8 +134,8 @@ def test_patch_class_position_cambia_el_orden(client, tmp_path):
     assert names == ["c", "a", "b"]
 
 
-def test_delete_class_libre(client, tmp_path):
-    p = new_project(client, tmp_path)
+def test_delete_class_libre(client):
+    p = new_project(client)
     c = new_class(client, p["id"], "a")
     r = client.delete(classes_url(p["id"], c["id"]))
     assert r.status_code in (200, 204)
@@ -150,11 +146,9 @@ def test_delete_class_libre(client, tmp_path):
     reason="Requiere los endpoints de Images/Annotations, fuera de este feature "
     "(GET /images no responde {items}). La cobertura real está en test_classes.py."
 )
-def test_delete_class_en_uso_responde_409(client, tmp_path):
-    folder = tmp_path / "imgs"
-    folder.mkdir()
-    (folder / "a.png").write_bytes(png_bytes(10, 10))
-    p = new_project(client, folder)
+def test_delete_class_en_uso_responde_409(client):
+    p = new_project(client)
+    (Path(p["path"]) / "a.png").write_bytes(png_bytes(10, 10))
     c = new_class(client, p["id"], "gato")
 
     items = client.get(f"/api/projects/{p['id']}/images").json()["items"]

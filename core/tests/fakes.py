@@ -47,12 +47,6 @@ class FakeProjects(FakeRepository):
     def get_all(self):
         return [deepcopy(p) for _, p in sorted(self.items.items())]
 
-    def get_by_path(self, path):
-        for project in self.get_all():
-            if project.path == path:
-                return project
-        raise NotFound(self.missing)
-
 
 class FakeClasses(FakeRepository):
     def get_all(self, project_id):

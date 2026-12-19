@@ -20,9 +20,6 @@ class ProjectRepository(Protocol):
 
     def get_all(self) -> list[Project]: ...
 
-    def get_by_path(self, path: str) -> Project:
-        """The first project of a folder, or `NotFound`."""
-
     def add(self, project: Project) -> None: ...
 
     def update(self, project: Project) -> None:

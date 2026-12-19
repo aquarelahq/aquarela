@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict
 
 from aquarela.api.deps import Uow
 from aquarela.api.schemas import NonBlank
@@ -10,11 +10,10 @@ router = APIRouter(prefix="/api/projects")
 
 
 class Name(BaseModel):
+    """The body of `POST` and `PATCH`: a name only, never a folder."""
+
+    model_config = ConfigDict(extra="forbid")
     name: NonBlank
-
-
-class ProjectIn(Name):
-    path: str = Field(min_length=1)
 
 
 def project_out(p: Project) -> dict:
@@ -43,8 +42,8 @@ def list_projects(uow: Uow) -> list[dict]:
 
 
 @router.post("", status_code=201)
-def create_project(data: ProjectIn, uow: Uow) -> dict:
-    return project_out(projects.create_project(uow, data.name, data.path))
+def create_project(data: Name, uow: Uow) -> dict:
+    return project_out(projects.create_project(uow, data.name))
 
 
 @router.get("/{pid}")

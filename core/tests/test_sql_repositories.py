@@ -24,7 +24,7 @@ def test_rollback_without_commit_and_not_found(uow):
     with uow:
         uow.projects.delete("p1")
     with uow:
-        assert uow.projects.get_by_path("/cats").id == "p1"
+        assert uow.projects.get("p1").path == "/cats"
         with pytest.raises(NotFound):
             uow.projects.get("nope")
 
