@@ -31,7 +31,7 @@ CREATE TABLE classes (
 CREATE TABLE images (
   id          TEXT PRIMARY KEY,
   project_id  TEXT NOT NULL REFERENCES projects ON DELETE CASCADE,
-  rel_path    TEXT NOT NULL,              -- relative to root_path
+  rel_path    TEXT NOT NULL,              -- file name inside root_path
   width       INTEGER NOT NULL,
   height      INTEGER NOT NULL,
   status      TEXT NOT NULL DEFAULT 'todo'
@@ -56,8 +56,14 @@ CREATE TABLE annotations (
 - **One JSON document of shapes per image**, not one row per shape. It matches
   the `PUT` in the API, and in v0.2 each image's Yjs document becomes the
   source of truth, so a shapes table would only be a copy to keep in sync.
-- **Images are never copied.** Only their path inside the project folder is
-  stored.
+- **Adding an image copies its file into the project folder.** The row stores
+  only the file name, in `rel_path`, and is written together with the file, so
+  a row never points to a file Aquarela did not write. Images sit directly in
+  the folder, with no subfolders.
+- **Image names are unique ignoring letter case in the API, not in the
+  schema.** Case-insensitive file systems, such as the default on macOS and
+  Windows, would otherwise let two names share one file. `UNIQUE (project_id,
+  rel_path)` stays as the exact-case guard.
 - **Aquarela only deletes folders it created.** `owns_folder` is true for
   every project created from the app. The migration that adds it leaves every
   existing project false, since earlier versions only linked folders the user

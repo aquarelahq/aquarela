@@ -61,9 +61,9 @@ One program that holds everything. It ships as a Docker image and as the
 
 - **HTTP and WebSocket server** with FastAPI. Serves the API, the live sync
   channel and the web app itself (bundled in the package).
-- **Storage.** SQLite by default, Postgres for teams. Images live on disk or in
-  any S3 compatible bucket the user points to. Images are never copied anywhere
-  else.
+- **Storage.** SQLite by default, Postgres for teams. Images added in the app
+  are copied into the project's folder, on disk or, for teams, in an S3
+  compatible bucket. Aquarela never reads images from anywhere else.
 - **Sync.** Each image's annotations are a Yjs document, handled on the server
   by `pycrdt`, the Python bindings of the official Rust port. Clients send
   small updates, the server merges and persists them, and broadcasts them to
