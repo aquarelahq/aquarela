@@ -22,6 +22,16 @@ function useImage(src: string) {
   return img;
 }
 
+function ImageIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <circle cx="9" cy="10" r="1.6" />
+      <path d="M4 18l5-5 4 4 3-3 4 4" />
+    </svg>
+  );
+}
+
 export function ProjectView({ projectId }: { projectId: string }) {
   const [project, setProject] = useState<Project | null>(null);
   const [classes, setClasses] = useState<LabelClass[]>([]);
@@ -104,6 +114,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
   };
 
   const go = (d: number) => {
+    if (items.length === 0) return;
     setSelectedId(null);
     setIndex((i) => Math.min(items.length - 1, Math.max(0, i + d)));
   };
@@ -145,12 +156,12 @@ export function ProjectView({ projectId }: { projectId: string }) {
       </Shell>
     );
   }
-  if (!item) {
+  if (!item && !loaded) {
     return (
       <Shell rail={<HomeRail />}>
         <div className="notice">
           <Link to="/">Projects</Link>
-          <p className="empty">{loaded ? "No images in this project." : "Loading..."}</p>
+          <p className="empty">Loading...</p>
         </div>
       </Shell>
     );
@@ -159,7 +170,7 @@ export function ProjectView({ projectId }: { projectId: string }) {
   return (
     <Shell
       panel
-      crumb={<><Link to="/">Projects</Link><s>/</s><b>{project?.name}</b></>}
+      crumb={<><Link to="/">Projects</Link><s>/</s><b title={project?.name}>{project?.name}</b></>}
       action={<button className="btn primary">Export</button>}
       rail={
         <>
@@ -180,6 +191,14 @@ export function ProjectView({ projectId }: { projectId: string }) {
       }
     >
       <main>
+        {!item && (
+          <div className="emptywrap">
+            <div className="blank">
+              <div className="ic"><ImageIcon /></div>
+              <p>This project has no images yet.</p>
+            </div>
+          </div>
+        )}
         {image && (
           <Canvas
             image={image}
@@ -206,16 +225,18 @@ export function ProjectView({ projectId }: { projectId: string }) {
           <Link to="/" className="back"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>Projects</Link>
           <div className="field"><span>Project</span><b>{project?.name}</b></div>
         </section>
-        <section>
-          <h3>Image</h3>
-          <div className="field"><span>Name</span><b>{item.name}</b></div>
-          <label className="field">
-            <span>Status</span>
-            <select aria-label="Status" value={item.status} onChange={(e) => changeStatus(e.target.value as Status)}>
-              {Object.entries(STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </label>
-        </section>
+        {item && (
+          <section>
+            <h3>Image</h3>
+            <div className="field"><span>Name</span><b>{item.name}</b></div>
+            <label className="field">
+              <span>Status</span>
+              <select aria-label="Status" value={item.status} onChange={(e) => changeStatus(e.target.value as Status)}>
+                {Object.entries(STATUS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
+          </section>
+        )}
         <section>
           <h3>Classes</h3>
           {noClasses && <p className="empty">No classes yet.</p>}

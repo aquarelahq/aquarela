@@ -18,9 +18,19 @@ const isBox = (s: Shape): s is BoxShape => s.type === "box";
 type ApiClass = { id: string; name: string; color: string; key: string | null };
 
 export class ApiError extends Error {
-  constructor(public status: number) {
+  constructor(
+    public status: number,
+    public code: string | null = null,
+  ) {
     super(`API error ${status}`);
   }
+}
+
+type ErrorBody = { error?: { code?: string } };
+
+async function failure(res: Response): Promise<ApiError> {
+  const body = (await res.json().catch(() => ({}))) as ErrorBody;
+  return new ApiError(res.status, body.error?.code ?? null);
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -28,7 +38,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init,
     headers: init?.body ? { "Content-Type": "application/json" } : undefined,
   });
-  if (!res.ok) throw new ApiError(res.status);
+  if (!res.ok) throw await failure(res);
   return res.json() as Promise<T>;
 }
 
@@ -76,3 +86,5 @@ export async function saveBoxes(imageId: string, version: number, boxes: Box[], 
 
 export const setStatus = (imageId: string, status: Status) =>
   request<ImageInfo>(`/images/${imageId}`, send("PATCH", { status }));
+
+export const createProject = (name: string) => request<Project>("/projects", send("POST", { name }));
