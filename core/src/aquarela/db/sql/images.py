@@ -55,6 +55,13 @@ class SqlImageRepository:
         if result.rowcount == 0:
             raise NotFound("Image not found.")
 
+    def names(self, project_id: str) -> list[str]:
+        rows = self._conn.execute(
+            text("SELECT rel_path FROM images WHERE project_id = :p"),
+            {"p": project_id},
+        )
+        return [row.rel_path for row in rows]
+
     def page(
         self, project_id: str, status: str | None, cursor: str | None, limit: int
     ) -> ImagePage:

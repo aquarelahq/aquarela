@@ -33,6 +33,8 @@ All notable changes to Aquarela are listed here. The format follows
   the project folder, per-file errors and a cross-site origin check.
 - Requests that change data from another site's page answer `403
   invalid_origin`, so a cross-site form cannot add or change anything.
+- `POST /api/projects/{pid}/images` adds JPEG, PNG, WebP and BMP files to a
+  project's folder, reporting each rejected file on its own.
 - New project button on the home page. It asks only for a name and opens the
   new project, which shows an empty state until it has images.
 - Projects home page that lists every project with its image counts by status
