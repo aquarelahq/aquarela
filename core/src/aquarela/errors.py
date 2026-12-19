@@ -26,7 +26,7 @@ HTTP = {
 }
 
 
-def body(code: str, message: str, details: dict[str, str] | None = None) -> dict:
+def body(code: str, message: str, details: dict[str, object] | None = None) -> dict:
     return {"error": {"code": code, **(details or {}), "message": message}}
 
 

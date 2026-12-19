@@ -62,6 +62,7 @@ def test_actualizar_campos(client, project):
         "color": "#00ff00",
         "key": None,
         "position": 0,
+        "shapes": 0,
     }
     assert client.patch(url(project, "nope"), json={"name": "x"}).status_code == 404
     assert client.patch(url(project, a["id"]), json={"name": None}).status_code == 422

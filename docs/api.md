@@ -119,6 +119,8 @@ A class:
 - `shapes` is read-only: how many saved shapes of every type use the class
   at the time of the request, so the panel can show a count per class. A new
   class has `0`.
+  `PATCH` ignores a `shapes` field, as it ignores `id` and any unknown field,
+  so a client can send back the object it read.
 
 - `name` is trimmed and cannot be blank. It is unique in the project,
   ignoring letter case, so `cat` conflicts with an existing `Cat`
@@ -147,8 +149,9 @@ A class:
 - `POST` and `PATCH` validate the same way and answer `422 invalid_request`
   for a blank `name`, a `color` that is not `#` plus six hex digits (as in
   `#xyz`, `#fff` or `e86a92`), or a `key` other than `"1"` to `"9"` or
-  `null`. `PATCH` stores `color` in lowercase too, and a `null` `name` or
-  `color` is also `422 invalid_request`.
+  `null`. `PATCH` stores `color` in lowercase too. A `null` `name` is treated
+  as blank in `POST` and `PATCH`, and a `null` `color` is also
+  `422 invalid_request` in both.
 - A `PATCH` or `DELETE`, with or without `with_labels`, on a class that does
   not exist or belongs to another project answers `404 not_found`.
 - So the client can create a class from a name alone, `{"name": "dog"}`, as

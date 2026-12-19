@@ -26,5 +26,7 @@ def _matches(pattern: re.Pattern, what: str):
 
 
 NonBlank = Annotated[str, Field(min_length=1), AfterValidator(_not_blank)]
-Color = Annotated[str, _matches(COLOR, "must look like #e86a92")]
+Color = Annotated[
+    str, _matches(COLOR, "must look like #e86a92"), AfterValidator(str.lower)
+]
 Key = Annotated[str, _matches(KEY, "must be a digit from 1 to 9")]

@@ -1,5 +1,6 @@
 """In-memory adapters with the same contracts as the SQL ones."""
 
+from collections import Counter
 from copy import deepcopy
 
 from aquarela.domain.errors import (
@@ -135,6 +136,18 @@ class FakeAnnotations:
     def uses_class(self, class_id):
         return any(
             s.get("class_id") == class_id for a in self.items.values() for s in a.shapes
+        )
+
+    def with_class(self, class_id):
+        return [
+            deepcopy(a)
+            for a in self.items.values()
+            if any(s.get("class_id") == class_id for s in a.shapes)
+        ]
+
+    def shape_counts(self, project_id):
+        return dict(
+            Counter(s.get("class_id") for a in self.items.values() for s in a.shapes)
         )
 
     def _save(self, annotations) -> None:
