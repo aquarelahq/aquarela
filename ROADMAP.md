@@ -18,6 +18,7 @@ links to its issue, and the issues of a version are grouped in a
 - [x] Web app served from the binary ([#9](https://github.com/pqbas/aquarela/issues/9))
 - [x] Projects home page ([#32](https://github.com/pqbas/aquarela/issues/32))
 - [x] Add images from the app ([#52](https://github.com/pqbas/aquarela/issues/52))
+- [ ] Create and edit classes from the app ([#69](https://github.com/pqbas/aquarela/issues/69))
 - [ ] Polygons and points
 - [ ] Export to YOLO and COCO
 - [ ] Docker image and `uvx aquarela`

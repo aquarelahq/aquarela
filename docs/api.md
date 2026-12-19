@@ -104,24 +104,85 @@ not_found`.
 
 ```
 GET    /api/projects/{pid}/classes            List classes in panel order
-POST   /api/projects/{pid}/classes            Create  {name, color, key}
+POST   /api/projects/{pid}/classes            Create  {name, color?, key?}
 PATCH  /api/projects/{pid}/classes/{cid}      Update any of  {name, color, key, position}
 DELETE /api/projects/{pid}/classes/{cid}      Delete (409 if any label uses it)
+DELETE /api/projects/{pid}/classes/{cid}?with_labels=true   Delete it and its labels
 ```
 
 A class:
 
 ```json
-{"id": "01JA…", "name": "cat", "color": "#e86a92", "key": "1", "position": 0}
+{"id": "01JA…", "name": "cat", "color": "#e86a92", "key": "1", "position": 0, "shapes": 34}
 ```
 
-- `name` cannot be blank and is unique in the project (`409 name_taken`).
-- `color` is a hex color like `#e86a92`.
+- `shapes` is read-only: how many saved shapes of every type use the class
+  at the time of the request, so the panel can show a count per class. A new
+  class has `0`.
+
+- `name` is trimmed and cannot be blank. It is unique in the project,
+  ignoring letter case, so `cat` conflicts with an existing `Cat`
+  (`409 name_taken`). The stored name keeps the case the user typed, and a
+  class can be renamed to its own name with another letter case, while
+  renaming it to exactly its current name answers `200` and changes nothing.
+  A second create with a name already taken answers `409 name_taken`;
+  concurrent creates are not part of the contract.
+- `color` is a hex color like `#E86A92`, in any case. The server stores and
+  returns it in lowercase. When `POST` leaves it out, the server picks the
+  first color of this palette, in order, that no class of the project uses
+  now, so a color freed by a delete or a recolor is free again:
+  `#e86a92`, `#4f9dde`, `#f2a93b`, `#3fb68b`, `#9b6ad6`, `#e5533d`,
+  `#2bb3c0`, `#c4b43a`, `#d35fb7`, `#7a8a99`.
+  When all ten are in use, colors repeat on purpose: it picks the color at
+  index `n % 10`, where `n` is the number of classes before the new one, so
+  with ten classes the next one gets `#e86a92` again.
 - `key` is the hotkey that selects the class, a digit from `1` to `9`, or
   `null` for none. It is unique in the project (`409 key_taken`).
-- A new class goes last. Setting `position` moves the class to that index,
-  counted from 0, and the others shift to make room. An index past the end
-  moves it last.
+  - In `POST`, a missing `key` gets the lowest digit no class uses now, so a
+    freed digit is reused, or `null` when all nine are taken. An explicit
+    `null` creates the class with no key.
+  - In `PATCH`, a missing `key` leaves it as it is and `null` removes it. A
+    key that another class uses answers `409 key_taken` and changes nothing;
+    keys are never swapped.
+- `POST` and `PATCH` validate the same way and answer `422 invalid_request`
+  for a blank `name`, a `color` that is not `#` plus six hex digits (as in
+  `#xyz`, `#fff` or `e86a92`), or a `key` other than `"1"` to `"9"` or
+  `null`. `PATCH` stores `color` in lowercase too, and a `null` `name` or
+  `color` is also `422 invalid_request`.
+- A `PATCH` or `DELETE`, with or without `with_labels`, on a class that does
+  not exist or belongs to another project answers `404 not_found`.
+- So the client can create a class from a name alone, `{"name": "dog"}`, as
+  when the user types a new class after drawing a box. Creating the class and
+  saving the shape that uses it are two separate requests, with no
+  transaction between them: the client creates the class first, then saves
+  the annotations with its `id`.
+- Positions are always `0` to `n - 1` with no gaps. A new class goes last.
+  Setting `position` moves the class to that index and the others shift to
+  make room. An index past the end moves it last, the current index changes
+  nothing, and a negative or non-integer index answers `422 invalid_request`.
+  Deleting a class shifts the ones after it up by one.
+- `DELETE` of a class that some shape uses answers `409 class_in_use` and
+  deletes nothing. The error adds `details` with how many shapes use it and
+  in how many images, so the client can explain why. `shapes` counts the
+  saved shapes of every type (box, polygon, point) with that `class_id`, and
+  `images` counts the distinct images with at least one of them. A class with
+  no saved shapes is deleted with `204`. Only `class_in_use` carries
+  `details` for now. Tests seed shapes with `PUT /api/images/{iid}/annotations`.
+  The error looks like this:
+
+  ```json
+  {"error": {"code": "class_in_use", "message": "…", "details": {"shapes": 34, "images": 12}}}
+  ```
+
+  After the user confirms, the client sends `DELETE …?with_labels=true`,
+  which deletes the class and removes its shapes from every image in one
+  transaction, and answers `204`. Each image that lost shapes gets its
+  annotation `version` plus 1, so an editor still holding the old one gets
+  `409 version_conflict` and reloads. Other images keep their version.
+  Statuses never change, even when an image is left with no shapes.
+  `with_labels` takes only `true` or `false`, the default; another value
+  answers `422 invalid_request`. On a class no shape uses, both forms
+  delete it the same way. Merging classes is not part of the API.
 
 ## Images
 
@@ -376,7 +437,8 @@ Errors use the HTTP status code and this body:
 {"error": {"code": "version_conflict", "message": "The annotations changed since you loaded them."}}
 ```
 
-`message` is for people and may change. Clients act on `code`:
+`message` is for people and may change. Clients act on `code`. Some codes
+add a `details` object, described with the endpoint that answers them:
 
 | Status | Code               | When                                                  |
 | ------ | ------------------ | ----------------------------------------------------- |
