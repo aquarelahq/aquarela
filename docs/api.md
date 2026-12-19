@@ -51,10 +51,12 @@ The list and the detail also add three summary fields:
 
 - `name` cannot be blank. Leading and trailing spaces are removed.
 - `name` is unique among projects, ignoring letter case, or the server answers
-  `409 name_taken`. `PATCH` checks it too. Projects that already share a name
-  are kept.
-- The body of `POST` is `{name}` only. Any other field, `path` included, is
-  rejected with `422 invalid_request`. The user never chooses a folder.
+  `409 name_taken`. `PATCH` checks it too, against the other projects only,
+  so a project can be renamed to its own name with another letter case.
+  Projects that already share a name are kept.
+- The body of `POST` and `PATCH` is `{name}` only. Any other field, `path`
+  included, is rejected with `422 invalid_request`. The user never chooses a
+  folder.
 - `path` is read-only. It is the absolute path of the folder that holds the
   project's images.
 
@@ -62,24 +64,38 @@ The list and the detail also add three summary fields:
 
 Creating a project also creates its own empty folder inside the projects
 root, `~/aquarela` by default, or the folder in `AQUARELA_PROJECTS_DIR`. The
-root is created when missing. Images are added to the folder from the app.
+root is created when a project is created, not at startup. When it cannot be
+created or is not a folder, for example a file, creating a project answers
+`500 storage_error`.
 
-- The folder is named after the project. Characters that some systems do not
-  allow in file names (`/ \ : * ? " < > |` and control characters) become
-  `-`. Leading dots and spaces and trailing dots and spaces are removed, and
-  the name is cut to 100 characters. When nothing is left, or the result is a
-  name Windows reserves (`CON`, `NUL`, `COM1` and the like), the folder is
-  `project`.
+Aquarela never scans the folder. An image exists for the API only once it is
+added through the app (#52), which writes its file and its row together. Files
+copied into the folder by hand are not listed. When an image's file is removed
+by hand, its row stays, and `GET /api/images/{iid}/file` answers `404
+not_found`.
+
+- The folder is named after the project, in these steps:
+  1. Characters that some systems do not allow in file names
+     (`/ \ : * ? " < > |` and control characters) become `-`.
+  2. Leading and trailing dots and spaces are removed.
+  3. The result is cut to 100 characters (Unicode code points), and step 2 runs
+     again on the cut end.
+  4. When nothing is left, or the part before the first dot is a name Windows
+     reserves (`CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, `LPT1` to `LPT9`)
+     in any letter case, as in `con` or `Nul.v2`, the folder is `project`.
 - Aquarela never reuses a folder that already exists. When the name is taken
   on disk, by another project or by anything else, it adds ` 2`, ` 3` and so
-  on, as in `Cats 2`.
+  on, as in `Cats 2`. The suffix may take the name past 100 characters.
 - Renaming a project keeps its folder, so `path` never changes.
 - When the folder cannot be created, for example because the root is not
   writable, the server answers `500 storage_error` and no project is created.
 - `DELETE` removes the project and moves its folder, with every file in it, to
   the operating system's trash, so it can be restored from there. When the
   move fails, for example where the system has no trash, the server answers
-  `500 storage_error`, and the project and its folder stay as they were. A
+  `500 storage_error`, and the project and its folder stay as they were.
+  When `AQUARELA_TRASH_DIR` is set, the folder is moved into that folder
+  instead of the system's trash, with the same suffix rule on name clashes.
+  Tests set it so they never touch the real trash. A
   project that an earlier version linked to a folder the user already had
   keeps that folder in place, since Aquarela did not make it.
 
@@ -203,8 +219,8 @@ The core listens on `127.0.0.1` and answers only requests whose `Host` header
 is `localhost`, `127.0.0.1` or `[::1]`, with any port and in any letter case.
 Any other host, or a request with no `Host` header, gets `400 invalid_host`, on
 every path, the web app included. This stops a page on
-another site from reading or changing local data through DNS rebinding. Docker with `-p 8080:8080` keeps working
-because the browser sends `Host: localhost:8080`. Team mode will make the list
+another site from reading or changing local data through DNS rebinding.
+Docker with `-p 8080:8080` keeps working because the browser sends `Host: localhost:8080`. Team mode will make the list
 configurable.
 
 The core sends no CORS headers, so a page on another origin cannot send the
